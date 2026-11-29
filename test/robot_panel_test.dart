@@ -10,6 +10,8 @@ import 'package:control_domotica/ui/widgets/drive_controls.dart';
 import 'package:control_domotica/ui/widgets/kit.dart';
 import 'package:control_domotica/ui/widgets/robot_paper.dart';
 import 'package:control_domotica/ui/widgets/robot_tiles.dart';
+import 'package:control_domotica/voice/robot_voice.dart';
+import 'package:control_domotica/voice/voice_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,7 +34,7 @@ void main() {
   var boards = 0;
 
   /// Panel del robot conectado, en un teléfono acostado.
-  Future<(Session, _Robot)> open(WidgetTester t, {Size size = const Size(860, 400)}) async {
+  Future<(Session, _Robot)> open(WidgetTester t, {Size size = const Size(860, 400), VoiceController? voice}) async {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = size;
     addTearDown(t.view.reset);
@@ -43,7 +45,7 @@ void main() {
     final d = SavedDevice(id: 'robot-${boards++}', name: 'Auto Robot', profile: Profile.carro, transport: Transport.ble, address: 'X');
     await app.add(d);
     final s = app.session(d);
-    await t.pumpWidget(ControlApp(state: app, home: CarroPanel(device: d)));
+    await t.pumpWidget(ControlApp(state: app, home: CarroPanel(device: d, voice: voice)));
     await t.runAsync(s.connect);
     // La demo tarda 0,6 s en «conectar»; después la clave espera 2,5 s (el robot de la demo no la usa) y llega SYNC.
     for (var i = 0; i < 40 && !(s.connected && isRobot(s) && robotKnowsPaper(s)); i++) {
@@ -153,6 +155,34 @@ void main() {
       await gesture.up();
       await settle(t);
       await close(t, s);
+    });
+
+    testWidgets('con el acelerador puesto, la voz manda: «para» lo detiene y no vuelve a arrancar', (t) async {
+      // Lo que se vio en la feria: un toque en la barra del acelerador lo deja en un 35 %, la app lo repite cada
+      // 200 ms y «para» por voz detenía el robot solo un instante.
+      for (final phrase in ['para', 'adelante']) {
+        final voice = VoiceController(understand: (_, p) => parseRobotCommand(p));
+        final (s, robot) = await open(t, voice: voice);
+        s.device.firmware = 'carro-0.8'; // los pasos medidos de la voz existen desde carro-0.8
+        final bar = t.getRect(find.byType(Throttle));
+        await t.tapAt(Offset(bar.center.dx, bar.top + bar.height * .65));
+        await settle(t, 450);
+        bool throttleOn(String l) => l.startsWith('V${CarPins.throttle}:') && l != 'V${CarPins.throttle}:0';
+        expect(robot.sent.where(throttleOn), isNotEmpty, reason: 'el acelerador quedó puesto y se repite');
+
+        voice.handle(s, phrase).ignore();
+        await settle(t, 100);
+        expect(robot.sent, contains(phrase == 'para' ? 'PARAR' : 'MOVER:100'));
+        expect(robot.sent, contains('V${CarPins.throttle}:0'), reason: 'antes de la orden, la placa recibe el acelerador en cero');
+        robot.sent.clear();
+        for (var i = 0; i < 8; i++) {
+          await settle(t, 250);
+        }
+        expect(robot.sent.where(throttleOn), isEmpty, reason: '«$phrase»: la app ya no repite el acelerador de antes');
+        expect(t.widget<Throttle>(find.byType(Throttle)).value, 0, reason: 'la barra del acelerador vuelve a cero');
+        await settle(t, 5000); // que termine la orden (y su confirmación) antes de cerrar
+        await close(t, s);
+      }
     });
 
     testWidgets('la voz va en Manejar: el micrófono en el título y lo que pasa en el estado', (t) async {
@@ -373,6 +403,87 @@ void main() {
   });
 
   group('Ajustes del robot', () {
+    testWidgets('calibrar paso a paso: cada respuesta corrige su ajuste en el robot', (t) async {
+      final (s, robot) = await open(t, size: const Size(900, 1600));
+      await t.tap(find.byTooltip('Ajustes del robot'));
+      await t.pump(const Duration(milliseconds: 600));
+
+      /// Toca el botón [label] (en mayúsculas, como se ve) cuando se puede: mientras el robot se mueve está apagado.
+      Future<void> press(String label) async {
+        final f = find.widgetWithText(PillButton, label.toUpperCase());
+        for (var i = 0; i < 120 && (f.evaluate().isEmpty || t.widget<PillButton>(f).onTap == null); i++) {
+          await settle(t, 250);
+        }
+        expect(f, findsOneWidget, reason: label);
+        await t.ensureVisible(f);
+        await t.pump(const Duration(milliseconds: 200));
+        await t.tap(f);
+        await settle(t);
+      }
+
+      await press('Calibrar paso a paso');
+      await t.pump(const Duration(milliseconds: 600));
+      expect(find.text('Paso 1 de 5 · Dirección'.toUpperCase()), findsOneWidget, reason: 'con carro-0.9 (recto): cinco pasos');
+
+      // 1) Dirección: «avanzar» y giró a la derecha → la rueda derecha iba al revés.
+      await press('Avanzar 10 cm');
+      expect(robot.sent, contains('MOVER:100'));
+      await press('Giró a la derecha');
+      expect(robot.sent, contains('V${CarPins.invert}:0101'), reason: 'invierte solo la derecha (lápiz y pantallas igual)');
+      expect(find.textContaining('La rueda derecha iba al revés'), findsOneWidget);
+      await press('Avanzar 10 cm');
+      await press('Fue hacia adelante');
+
+      // 2) Giros: giró al revés → las ruedas estaban cambiadas de lado.
+      expect(find.text('Paso 2 de 5 · Giros'.toUpperCase()), findsOneWidget);
+      await press('Girar a la izquierda');
+      expect(robot.sent, contains('GIRAR:90'));
+      await press('Giró a la derecha');
+      expect(robot.sent, contains('MOTORES:CAMBIAR'));
+      expect(s.values[CarPins.invert], '1001', reason: 'el sentido de cada rueda va con ella');
+      await press('Girar a la izquierda');
+      await press('Giró a la izquierda');
+
+      // 3) Recto: se fue a la izquierda (+1 %), después a la derecha (la corrección se achica a la mitad).
+      await press('Avanzar 40 cm');
+      expect(robot.sent, contains('MOVER:400'));
+      await press('Se fue a la izquierda');
+      expect(robot.sent, contains('V${CarPins.straight}:10'));
+      await press('Avanzar 40 cm');
+      await press('Se fue a la derecha');
+      expect(robot.sent, contains('V${CarPins.straight}:5'));
+      await press('Avanzar 40 cm');
+      await press('Fue derecho');
+
+      // 4) La vuelta justa: le faltó → el eje crece.
+      expect(find.text('Paso 4 de 5 · Eje · 120 mm'.toUpperCase()), findsOneWidget);
+      await press('Dar una vuelta');
+      expect(robot.sent, contains('GIRAR:360'));
+      await press('Le faltó');
+      expect(robot.sent, contains('V${CarPins.measures}:65,124,30,1000'));
+      await press('Dar una vuelta');
+      await press('Quedó igual');
+
+      // 5) El marcador: no llega al papel → 20 % más de tiempo; ya estaba abajo → se corrige sin moverlo.
+      await press('Bajar');
+      expect(robot.sent, contains('V${CarPins.pen}:1'));
+      await press('No llega al papel');
+      expect(robot.sent, contains('V${CarPins.measures}:65,124,30,1200'));
+      await press('Bajar');
+      await press('Ya estaba abajo');
+      expect(robot.sent, contains('LAPIZ:ES:ABAJO'));
+      await press('Subir');
+      expect(robot.sent, contains('V${CarPins.pen}:0'));
+      await press('Quedó arriba');
+
+      expect(find.text('Listo'), findsOneWidget);
+      expect(find.textContaining('Recto +0,5 %'), findsOneWidget);
+      expect(find.textContaining('Eje 124 mm, marcador 1200 ms'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await press('Cerrar');
+      await close(t, s);
+    });
+
     testWidgets('dos ruedas y el lápiz, y las medidas se guardan en la placa', (t) async {
       final (s, robot) = await open(t, size: const Size(900, 1600));
       await t.tap(find.byTooltip('Ajustes del robot'));

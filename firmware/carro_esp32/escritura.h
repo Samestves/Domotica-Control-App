@@ -213,8 +213,9 @@ inline int planIr(float x, float y, float rumbo, float hx, float hy, Paso* out) 
   return n;
 }
 
-// Diámetro de las ruedas y distancia entre ellas (de centro a centro), en mm.
-struct Medidas { float ruedaMm, ejeMm; };
+// Diámetro de las ruedas y distancia entre ellas (de centro a centro), en mm. [recto]: cuánto más avanza una rueda
+// que la otra (0,015 = la izquierda da 1,5 % más pasos y la derecha 1,5 % menos); 0 si se omite.
+struct Medidas { float ruedaMm, ejeMm, recto; };
 
 // Medios pasos por vuelta del motor 28BYJ-48 (con su caja de engranajes).
 const float PASOS_VUELTA = 4096;
@@ -228,10 +229,11 @@ class Conversor {
   // Pasos de la rueda izquierda y la derecha (+ = hacia adelante) para [p]. Lápiz y letra: 0 y 0.
   void pasos(const Paso& p, const Medidas& m, int32_t& izq, int32_t& der) {
     const double porMm = PASOS_VUELTA / (M_PI * m.ruedaMm);
-    if (p.tipo == PASO_AVANCE) { idealI_ += p.valor * porMm; idealD_ += p.valor * porMm; }
+    const double porI = porMm * (1 + m.recto), porD = porMm * (1 - m.recto);
+    if (p.tipo == PASO_AVANCE) { idealI_ += p.valor * porI; idealD_ += p.valor * porD; }
     if (p.tipo == PASO_GIRO) {                   // a la izquierda: la izquierda atrás, la derecha adelante
-      const double arco = p.valor * m.ejeMm / 2 * porMm;
-      idealI_ -= arco; idealD_ += arco;
+      const double arco = p.valor * m.ejeMm / 2;
+      idealI_ -= arco * porI; idealD_ += arco * porD;
     }
     const int64_t i = llround(idealI_), d = llround(idealD_);
     izq = (int32_t)(i - dadosI_); der = (int32_t)(d - dadosD_);

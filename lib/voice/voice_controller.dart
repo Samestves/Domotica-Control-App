@@ -58,6 +58,11 @@ class VoiceController extends ChangeNotifier {
   DateTime _listenStarted = DateTime(0);
   static const _staleWindow = Duration(milliseconds: 300);
 
+  /// Se llama justo antes de mandar una orden que se entendió. El panel del robot la usa para soltar el joystick y
+  /// el acelerador: si el acelerador quedaba puesto, la app lo seguía repitiendo y el robot volvía a andar apenas la
+  /// voz lo paraba (o al terminar un «adelante»).
+  VoidCallback? onOrder;
+
   VoiceStatus status = VoiceStatus.idle;
 
   /// Lo que va entendiendo mientras hablas.
@@ -378,6 +383,7 @@ class VoiceController extends ChangeNotifier {
       _show(VoiceStatus.unclear, parsed.problem!);
       return;
     }
+    onOrder?.call();
     final turn = _turn;
     status = VoiceStatus.working;
     message = cmd.done;

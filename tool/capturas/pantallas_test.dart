@@ -155,6 +155,16 @@ void main() {
       await t.tap(find.byTooltip('Ajustes del robot'));
       await t.pump(const Duration(seconds: 1));
       await _snap(t, '07d-robot-ajustes-$tag');
+
+      // Calibrar paso a paso: el primer paso, después de probar (con las respuestas).
+      final cal = find.text('CALIBRAR PASO A PASO');
+      await t.ensureVisible(cal);
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(cal);
+      await t.pump(const Duration(seconds: 1));
+      await t.tap(find.text('AVANZAR 10 CM'));
+      await t.pump(const Duration(milliseconds: 400));
+      await _snap(t, '07e-robot-calibrar-$tag');
       await _end(t, app);
     });
 

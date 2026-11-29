@@ -104,6 +104,23 @@ vez por versión. Se apagan en **Ajustes → Avisos**. En teléfonos Xiaomi conv
 3. Enseña la **consola de mensajes**: ahí se ve lo que la app le dice a la placa (`V10:1`, `V1:1`…).
 4. Mantén presionado un control: se puede cambiar su **pin**, **invertirlo** o marcarlo como **no conectado**.
 
+## QR de la feria
+
+Dos carteles con QR, uno junto a cada maqueta. Al escanearlos se abre una página con el estilo de la app:
+
+- **Casa** (<https://samestves.github.io/Domotica-Control-App/casa/>): la casa dibujada se maneja sola con órdenes de voz
+  y después la maneja quien mira (luces, puertas, persianas, escenas y la alarma), con los mismos pines de la placa.
+- **Robot** (<https://samestves.github.io/Domotica-Control-App/robot/>): sus ojos en vivo, una hoja donde escriben una
+  palabra y ven al robot dibujarla con las letras de la placa, y un volante para manejarlo.
+
+Las dos tienen el botón para **bajar la última app** (Android). La maqueta y el robot de verdad siguen pidiendo su clave:
+quien baje la app solo puede usar las demos.
+
+- Los carteles se arman con `python tool/qr_feria.py` (quedan en `entregas/feria-qr/`: el PDF para imprimir y las imágenes).
+  El programa lee cada QR de vuelta y se detiene si no dice su dirección exacta.
+- Las páginas salen de `web/feria/` y se publican junto al instalador con `python tool/publicar_instalador.py --publicar`
+  (el botón de descarga apunta a la versión de `lib/version.dart`; no publica si esa Release no tiene sus APK).
+
 ## Clave de la casa (y del carrito)
 
 Solo quien sepa la clave puede controlar la casa, por Bluetooth o por Wi‑Fi. Desde `carro-0.4`, el carrito funciona igual.
@@ -247,6 +264,32 @@ verdad.**
 
 Probado en la computadora con el programa real y un ESP32 simulado (39 comprobaciones: dibuja cada raya en su lugar, nunca se
 mueve con el lápiz a medio camino, PARAR, la prueba y el corte de señal). **Todavía no probado en el robot de verdad.**
+
+### Calibrar el robot (`carro-0.9`, app 0.9.13)
+
+Si el robot se va curveado, gira de más o de menos, o las letras salen torcidas (una O como una V), hay que calibrarlo.
+El robot no tiene sensores: cuenta los pasos de cada rueda, así que una rueda al revés, un eje mal medido o una rueda que
+avanza más que la otra deforman todo.
+
+**Ajustes del robot → Calibrar paso a paso**, con el robot en el piso. En cada paso el robot hace una prueba y ustedes
+tocan lo que vieron; la app corrige el ajuste y lo guarda en el robot:
+
+1. **Dirección** (avanza 10 cm): «fue hacia atrás» invierte las dos ruedas; «giró a la derecha» invierte la derecha.
+2. **Giros** (gira a la izquierda): si giró a la derecha, las ruedas estaban conectadas al revés y se cambian solas.
+3. **Recto** (avanza 40 cm a lo largo de una línea del piso): «se fue a la izquierda / derecha» corrige el recto (V36).
+4. **Vuelta justa** (gira 360°): «le faltó / se pasó» ajusta el eje. Es lo que más ayuda a que las letras salgan bien.
+5. **Marcador**: «no llega al papel» le da un 20 % más de tiempo al motor; «ya estaba abajo» corrige lo que el robot
+   recuerda sin mover el motor.
+
+Lo que trae `carro-0.9`:
+
+- **Más fuerza**: los motores empujan siempre con dos bobinas (paso entero). Antes, en la mitad de los pasos empujaba una
+  sola y el motor perdía pasos con el peso del robot. Se puede volver a lo de antes en Ajustes → Motores: Suaves.
+- **Más rápido**: manejando, 960 medios pasos por segundo (unos 5 cm/s; antes 800); con la voz, «adelante» tarda 3 s en
+  vez de 4. Escribiendo sigue igual: ahí manda la precisión.
+- **El marcador espera a apoyarse** 250 ms antes de trazar.
+- Estos motores (28BYJ-48) son lentos por naturaleza: unos 5 cm/s como mucho. Para ir mucho más rápido hacen falta otros
+  motores. Y necesitan su corriente: 5 V y al menos 1 A; si zumban sin avanzar, les falta.
 
 ## Carrito 4x4 (`carro-0.5`)
 

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="oscuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Casa domótica · Control Domótica</title>
+<meta name="description" content="Una casa que se maneja con el teléfono: luces, puertas, persianas y alarma, por Bluetooth, Wi‑Fi o con la voz. Pruébala aquí y baja la app.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="Casa domótica · Control Domótica">
+<meta property="og:description" content="Luces, puertas, persianas y alarma desde el teléfono. Pruébala y baja la app.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23000'/%3E%3Cpath d='M8 15 16 8l8 7v9H8z' fill='none' stroke='%23F0F0FA' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../feria/feria.css">
+<link rel="stylesheet" href="../feria/casa.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#inicio" aria-label="Arriba">
+    <span class="name">Control Domótica</span><span class="sep"></span><span class="section">Casa</span>
+  </a>
+  <a class="get" href="#bajar"><i data-ic="download"></i>Bajar app</a>
+</header>
+
+<main id="inicio">
+  <div class="hero">
+    <span class="kicker"><span class="dot"></span>Proyecto en la feria</span>
+    <h1>Una casa que obedece a tu teléfono</h1>
+    <p class="lead">Luces, puertas, persianas y alarma, por Bluetooth, por Wi‑Fi o con la voz. Mírala funcionar aquí abajo y después pruébala tú.</p>
+    <div class="actions">
+      <a class="pill primary" href="#bajar"><i data-ic="download"></i>Bajar la app</a>
+      <a class="pill" href="#probar"><i data-ic="play"></i>Probar aquí</a>
+    </div>
+  </div>
+
+  <section id="probar" class="try">
+    <div class="stage">
+      <div class="house-card">
+        <div class="house-top">
+          <span class="eyebrow"><i data-ic="house"></i>Casa (demo)</span>
+          <span class="status" id="mode">Demostración</span>
+        </div>
+        <div id="house" class="house" role="img" aria-label="La maqueta de la casa: sus cuartos, luces, puertas y persianas"></div>
+        <div class="console" id="feed" aria-live="polite"><span class="feed-ic" id="feed-ic"><i data-ic="terminal"></i></span><span class="msg" id="console">El teléfono le habla a la placa con mensajes cortos</span></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="say-head reveal"><span class="eyebrow"><i data-ic="mic"></i>Prueba decir</span></div>
+      <div class="phrases reveal d1" id="phrases" aria-label="Órdenes de voz para probar"></div>
+
+      <div class="scenes reveal" id="scenes"></div>
+      <div class="all reveal" id="all-lights"></div>
+      <div class="security reveal" id="security"></div>
+
+      <div class="rooms-head reveal"><span class="eyebrow">Habitaciones</span><span class="eyebrow hint">Toca para probar</span></div>
+      <div class="rooms" id="rooms"></div>
+      <button class="pill sm replay" id="replay" hidden><i data-ic="play"></i>Ver la demostración otra vez</button>
+    </div>
+  </section>
+
+  <section id="como">
+    <div class="head reveal">
+      <span class="eyebrow"><i data-ic="board"></i>Cómo funciona</span>
+      <h2>Del teléfono a la maqueta en un instante</h2>
+      <p class="lead">La app manda una orden corta. Una plaquita ESP32 escondida en la casa la recibe y mueve lo que haga falta.</p>
+    </div>
+    <div class="flow reveal d1">
+      <div class="node"><span class="disc"><i data-ic="house"></i></span><b>La app</b><span class="small">Tocas un botón o hablas: «abre el portón»</span></div>
+      <div class="wire-wrap"><div class="wire"></div><span class="tag"><i data-ic="bluetooth"></i>Bluetooth <span>o</span> <i data-ic="wifi"></i>Wi‑Fi</span></div>
+      <div class="node"><span class="disc"><i data-ic="board"></i></span><b>La placa ESP32</b><span class="small">Recibe <code>V0:1</code>, lo hace y contesta que lo hizo</span></div>
+      <div class="wire-wrap"><div class="wire slow"></div><span class="tag">Cables</span></div>
+      <div class="node"><span class="disc"><i data-ic="lightOn"></i></span><b>La maqueta</b><span class="small">6 luces, 5 puertas con motor, 4 persianas y una sirena</span></div>
+    </div>
+    <div class="facts reveal d2">
+      <div><b>15</b><span>Piezas que se mueven o se prenden, más la sirena</span></div>
+      <div><b>0</b><span>Internet: la casa crea su propia red Wi‑Fi</span></div>
+      <div><b>20 s</b><span>Y suena la alarma si alguien entra con la seguridad armada</span></div>
+    </div>
+  </section>
+
+  <section id="bajar">
+    <div class="head reveal">
+      <span class="eyebrow"><i data-ic="download"></i>Llévatela</span>
+      <h2>Baja la app y pruébala en tu teléfono</h2>
+      <p class="lead">Trae una casa de demostración para que la manejes donde estés, igual que en esta página.</p>
+    </div>
+    <div class="get-app">
+      <div class="shot float reveal"><img src="../feria/img/casa.webp" width="780" height="1688" alt="La app con el panel de la casa: escenas, todas las luces, seguridad y habitaciones" loading="lazy"></div>
+      <div data-android class="get-app">
+        <a class="pill primary wide" data-apk="arm64" href="https://github.com/Samestves/Domotica-Control-App/releases/latest"><i data-ic="download"></i>Descargar para Android</a>
+        <div class="dl-meta"><span data-version>Alpha</span><span data-size>APK</span><span>Gratis</span></div>
+        <ol class="steps reveal">
+          <li><b>Descárgala</b><span class="small">Si Chrome pregunta, toca «Descargar de todas formas».</span></li>
+          <li><b>Ábrela</b><span class="small">Toca el aviso de descarga o búscala en «Archivos».</span></li>
+          <li><b>Instálala</b><span class="small">Android pide permiso para instalar desde Chrome: actívalo una vez. Si avisa que la app no viene de Play Store, toca «Más detalles» → «Instalar de todas formas».</span></li>
+        </ol>
+        <a class="alt" data-apk="armeabi" href="https://github.com/Samestves/Domotica-Control-App/releases/latest">¿Teléfono viejo y no instala? Prueba esta versión</a>
+      </div>
+      <div data-ios hidden class="note calm">
+        <span class="disc"><i data-ic="info"></i></span><b>La app es para Android</b>
+        <span class="small">En iPhone no se puede instalar, pero puedes manejar la casa de demostración aquí arriba.</span>
+      </div>
+      <div class="note reveal">
+        <span class="disc"><i data-ic="lock"></i></span><b>La maqueta tiene clave</b>
+        <span class="small">La casa de verdad solo obedece a quien sabe su clave, así nadie la maneja desde el público. En la app, abre <b>Casa (demo)</b>: funciona sin clave y sin maqueta.</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <a class="next reveal" href="../robot/">
+      <span class="disc"><i data-ic="car"></i></span>
+      <span class="t"><span class="eyebrow">También en la feria</span><b>El robot que escribe</b></span>
+      <i data-ic="arrowRight"></i>
+    </a>
+  </section>
+</main>
+
+<footer>
+  <span class="name">Control Domótica</span>
+  Hecho por el equipo para la feria · <span data-version>Alpha</span>
+</footer>
+
+<script type="module" src="../feria/casa.js"></script>
+</body>
+</html>

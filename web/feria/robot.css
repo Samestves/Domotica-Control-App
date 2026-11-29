@@ -1,0 +1,79 @@
+/* El robot: sus ojos (dos pantallitas OLED), la hoja donde escribe y el volante para manejarlo. */
+section { scroll-margin-top: 64px; }
+
+/* --- Los ojos: dos pantallas de 128 × 64 puntos, como las del robot --- */
+.face { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.face .screen { position: relative; aspect-ratio: 2 / 1; border-radius: 14px; background: #050608; border: 1px solid #2A2D33; padding: 6%; box-shadow: inset 0 0 0 4px #0b0c0f; }
+.face canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; filter: drop-shadow(0 0 6px rgba(143,223,255,.35)); }
+.face.big { margin: 6px 0 4px; gap: 14px; }
+.face.big .screen { border-radius: 18px; }
+.face.small { gap: 6px; }
+.face.small .screen { border-radius: 8px; padding: 5%; box-shadow: none; }
+.face.small canvas { filter: drop-shadow(0 0 3px rgba(143,223,255,.35)); }
+:root[data-theme="claro"] .face .screen { border-color: #1b1d22; }
+
+/* --- Escribir --- */
+.write { display: grid; gap: 14px; }
+.sheet-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.progress { font: 700 12px/1 var(--font); letter-spacing: 1.4px; text-transform: uppercase; color: var(--text2); font-variant-numeric: tabular-nums; transition: color .3s; }
+.progress.busy { color: var(--amber); }
+.progress.done { color: var(--green); }
+.sheet { border-radius: 14px; border: 1px solid var(--line); background: var(--bg); overflow: hidden; }
+.sheet svg { width: 100%; height: auto; }
+.paper { fill: var(--surface2); stroke: var(--line2); stroke-width: .06; }
+.grid line { stroke: var(--line); stroke-width: .03; }
+.baseline { stroke: var(--line2); stroke-width: .05; stroke-dasharray: .3 .25; }
+.ink { fill: none; stroke: var(--text); stroke-width: .32; stroke-linecap: round; stroke-linejoin: round; }
+.ink.now { stroke: var(--amber); }
+.dot { fill: var(--text); }
+.travel { fill: none; stroke: var(--text3); stroke-width: .08; stroke-dasharray: .25 .3; opacity: .7; }
+.bot .body { fill: color-mix(in srgb, var(--surface) 70%, transparent); stroke: var(--text2); stroke-width: .1; }
+.bot .wheel { fill: var(--text3); }
+.bot .eyes rect { fill: var(--eye); }
+.bot .pen { fill: var(--text3); stroke: var(--bg); stroke-width: .06; transition: fill .2s; }
+.bot.down .pen { fill: var(--amber); }
+.write-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; }
+.write-form input { all: unset; box-sizing: border-box; min-width: 0; height: 54px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--line2); background: var(--surface2); font: 700 20px/1 var(--font); letter-spacing: 1.5px; text-transform: uppercase; color: var(--text); transition: border-color .2s; }
+.write-form input::placeholder { color: var(--text3); letter-spacing: .3px; text-transform: none; font-weight: 400; }
+.write-form input:focus { border-color: var(--text3); }
+.write-form .pill { padding: 0 20px; }
+.write-form .pill.danger { background: var(--red); color: #fff; border-color: var(--red); }
+.hint { padding: 0 4px; }
+.hint.warn { color: var(--amber); }
+
+/* --- Manejar --- */
+.drive { display: grid; gap: 14px; }
+.field { border-radius: 14px; border: 1px solid var(--line); background: var(--bg); overflow: hidden; touch-action: none; }
+.field svg { width: 100%; height: auto; }
+.field .tile line { stroke: var(--line); stroke-width: .6; }
+.field .track { fill: none; stroke: var(--text3); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; opacity: .35; }
+.drive-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; }
+.stick { position: relative; width: 168px; height: 168px; border-radius: 50%; border: 1px solid var(--line2); background: var(--surface2); touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; }
+.stick .ring { position: absolute; inset: 22%; border-radius: 50%; border: 1px solid var(--line2); }
+.stick .cross::before, .stick .cross::after { content: ""; position: absolute; background: var(--line2); }
+.stick .cross::before { left: 50%; top: 10%; bottom: 10%; width: 1px; }
+.stick .cross::after { top: 50%; left: 10%; right: 10%; height: 1px; }
+.stick .knob { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: var(--inverse); color: var(--on-inverse); display: grid; place-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.35); transition: transform .35s var(--spring); }
+.stick .knob .ic { font-size: 30px; }
+.stick.held { cursor: grabbing; }
+.stick.held .knob { transition: none; }
+.stick .hand { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -6px 0 0 -6px; border-radius: 50%; background: rgba(240,240,250,.35); border: 2px solid rgba(240,240,250,.8); pointer-events: none; opacity: 0; }
+.drive-side { display: grid; gap: 14px; align-content: center; }
+.drive-state { display: grid; gap: 4px; }
+.drive-state b { font-size: 22px; letter-spacing: .3px; }
+
+/* --- Por dentro --- */
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.facts div { display: grid; gap: 8px; align-content: start; padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.facts .disc { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line2); background: var(--surface2); display: grid; place-items: center; margin-bottom: 4px; }
+.facts .disc .ic { font-size: 22px; }
+.facts b { font-size: 17px; line-height: 1.15; letter-spacing: .3px; }
+.facts span { font-size: 13.5px; line-height: 1.38; color: var(--text2); }
+
+#manejar .voice { margin-top: 12px; }
+
+@media (max-width: 380px) {
+  .stick { width: 144px; height: 144px; }
+  .stick .knob { width: 56px; height: 56px; margin: -28px 0 0 -28px; }
+  .write-form .pill { padding: 0 14px; }
+}

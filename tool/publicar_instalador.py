@@ -4,6 +4,9 @@
     python tool/publicar_instalador.py --servir    # la arma y la abre en http://localhost:8765/#prueba
     python tool/publicar_instalador.py --publicar  # la arma y la publica
 
+También arma las dos páginas de la feria, las que abren los QR (tool/qr_feria.py): /casa/ y /robot/, con la
+guía animada y el botón para bajar la app (sale de web/feria/; el enlace es el de la versión de lib/version.dart).
+
 Qué versión instala cada placa se elige en web/instalador/placas.fuente.json. Los programas salen de
 firmware/versiones/<versión>/ (bootloader.bin, partitions.bin, boot_app0.bin y app.bin), con las mismas
 direcciones que usa tool/cargar_esp32.ps1. La página comprueba el tamaño y la huella MD5 de cada archivo
@@ -15,14 +18,18 @@ import functools
 import hashlib
 import http.server
 import json
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "web" / "instalador"
+FERIA = ROOT / "web" / "feria"
+REPO = "Samestves/Domotica-Control-App"
 OUT = ROOT / "build" / "instalador"
 PARTS = [("bootloader.bin", 0x1000), ("partitions.bin", 0x8000), ("boot_app0.bin", 0xE000), ("app.bin", 0x10000)]
 BRANCH = "gh-pages"
@@ -75,8 +82,70 @@ def build() -> dict:
 
     manifest = {"updated": datetime.date.today().strftime("%d-%m-%Y"), "boards": boards}
     (OUT / "placas.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Armada en {OUT}: " + ", ".join(b["version"] for b in boards))
+    manifest["app"] = build_feria()
+    print(f"Armada en {OUT}: " + ", ".join(b["version"] for b in boards) + f" y las páginas de la feria ({manifest['app']['version']})")
     return manifest
+
+
+def letras_js() -> str:
+    """Las letras del robot, de lib/models/letras.dart (las mismas que dibuja la placa), para la página del robot."""
+    dart = (ROOT / "lib" / "models" / "letras.dart").read_text(encoding="utf-8")
+    tabla = dict(re.findall(r"^\s*'(.)': '([^']*)',", dart, re.M))
+    ancho, alto, espacio = map(int, re.search(r"ancho = (\d+), alto = (\d+), espacio = (\d+)", dart).groups())
+    maximo = int(re.search(r"maxLetras = (\d+)", dart).group(1))
+    if len(tabla) < 40 or "A" not in tabla or "Ñ" not in tabla:
+        sys.exit("No pude leer la tabla de lib/models/letras.dart")
+    return ("// Armado por tool/publicar_instalador.py desde lib/models/letras.dart: las letras de un trazo del robot.\n"
+            f"export const ANCHO = {ancho}, ALTO = {alto}, ESPACIO = {espacio}, MAX_LETRAS = {maximo};\n"
+            f"export const TABLA = {json.dumps(tabla, ensure_ascii=False)};\n")
+
+
+def app_info() -> dict:
+    """El enlace a la APK de la versión de lib/version.dart, en su Release de GitHub (con el tamaño, si GitHub lo dice)."""
+    dart = (ROOT / "lib" / "version.dart").read_text(encoding="utf-8")
+    version = re.search(r"appVersion = 'Alpha ([\d.]+)'", dart).group(1)
+    build_no = re.search(r"appBuild = (\d+);", dart).group(1)
+    tag = f"v{version}+{build_no}"
+    names = {abi: f"Control-Domotica-Alpha-{version}-{abi}.apk" for abi in ("arm64", "armeabi")}
+    base = f"https://github.com/{REPO}/releases/download/{tag.replace('+', '%2B')}/"
+    sizes, found = {}, False
+    try:
+        api = f"https://api.github.com/repos/{REPO}/releases/tags/{tag.replace('+', '%2B')}"
+        req = urllib.request.Request(api, headers={"Accept": "application/vnd.github+json", "User-Agent": "publicar-instalador"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            assets = {a["name"]: a["size"] for a in json.load(r).get("assets", [])}
+        found = all(n in assets for n in names.values())
+        sizes = {abi: assets.get(n) for abi, n in names.items()}
+    except Exception as e:  # sin internet: se arma igual, pero no se publica (ver publish)
+        print(f"  (no pude preguntar a GitHub por la Release {tag}: {e})")
+    if not found:
+        print(f"  ¡Ojo! La Release {tag} no tiene las dos APK en GitHub: el botón de descarga fallaría.")
+    return {"version": f"Alpha {version}", "tag": tag, "verified": found,
+            **{abi: {"url": base + n, "size": sizes.get(abi)} for abi, n in names.items()}}
+
+
+def build_feria() -> dict:
+    """Las páginas de los QR: /casa/ y /robot/, con lo compartido en /feria/ y el enlace a la app en /app.json."""
+    dst = OUT / "feria"
+    shutil.copytree(FERIA, dst, ignore=shutil.ignore_patterns("*.html"))
+    (dst / "letras.js").write_text(letras_js(), encoding="utf-8", newline="")
+    # Una sola huella para todo lo de la feria: el navegador nunca mezcla una página nueva con código viejo.
+    h = hashlib.md5()
+    for f in sorted(p for p in dst.rglob("*") if p.is_file()):
+        h.update(f.name.encode() + f.read_bytes())
+    v = h.hexdigest()[:10]
+    for f in dst.glob("*.js"):
+        js = re.sub(r"'\./([\w-]+\.js)'", lambda m: f"'./{m.group(1)}?v={v}'", f.read_text(encoding="utf-8"))
+        f.write_text(js, encoding="utf-8", newline="")
+    for page in ("casa", "robot"):
+        html = (FERIA / f"{page}.html").read_text(encoding="utf-8")
+        html = re.sub(r'"\.\./feria/([\w/.-]+\.(?:js|css|webp))"', lambda m: f'"../feria/{m.group(1)}?v={v}"', html)
+        (OUT / page).mkdir()
+        (OUT / page / "index.html").write_text(html, encoding="utf-8", newline="")
+    info = app_info()
+    (OUT / "app.json").write_text(json.dumps({k: info[k] for k in ("version", "arm64", "armeabi")}, ensure_ascii=False, indent=2),
+                                  encoding="utf-8")
+    return info
 
 
 def git(*args, cwd=ROOT, check=True):
@@ -84,7 +153,9 @@ def git(*args, cwd=ROOT, check=True):
 
 
 def publish(manifest: dict):
-    versions = ", ".join(b["version"] for b in manifest["boards"])
+    if not manifest["app"]["verified"]:
+        sys.exit(f"No publico: la Release {manifest['app']['tag']} no tiene sus APK en GitHub (el botón de bajar la app fallaría).")
+    versions = ", ".join(b["version"] for b in manifest["boards"]) + f" · feria con {manifest['app']['version']}"
     remote_has = git("ls-remote", "--heads", "origin", BRANCH).stdout.strip() != ""
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp) / "sitio"

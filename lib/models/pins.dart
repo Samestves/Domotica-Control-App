@@ -44,6 +44,13 @@ class CarPins {
   /// La placa lo guarda (de fábrica, sin letras).
   static const faceText = 35;
 
+  /// Desde carro-0.9. Recto: de −80 a 80 milésimos; + = la rueda izquierda da más pasos para la misma distancia
+  /// (corrige que el robot se vaya hacia la izquierda). Lo ajusta «Calibrar». La placa lo guarda.
+  static const straight = 36;
+
+  /// Desde carro-0.9. Fuerza de los motores: 1 = fuerte (paso entero, de fábrica), 0 = suave (medio paso).
+  static const strong = 37;
+
   /// Mientras el carro anda, la app repite la orden con esta frecuencia.
   /// Si la placa deja de recibirla por 1 s (Bluetooth cortado, app cerrada), frena sola.
   static const keepAlive = Duration(milliseconds: 200);

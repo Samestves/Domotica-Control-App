@@ -1,5 +1,5 @@
 /*
-  Auto Robot · programa para el ESP32 del robot que escribe · versión carro-0.8
+  Auto Robot · programa para el ESP32 del robot que escribe · versión carro-0.9
   -----------------------------------------------------------------------------
   Dos ruedas con motores paso a paso 28BYJ-48 (cada uno con su plaquita ULN2003), un marcador en el centro
   que sube y baja con un motor amarillo (TT) por un L298N, y una pantalla OLED para cada ojo. Se maneja desde
@@ -29,6 +29,11 @@
     V33  la cara, para verla en la app (de la placa a la app, solo a quien la pidió con CARA:1; ver cara.h)
     V34  el mensaje de la cara: «número,ms,TEXTO»
     V35  letras en las pantallas de los ojos: 1 = con la franja de mensajes · 0 = solo los ojos. Se guarda.
+    V36  recto: de -80 a 80, en milésimos. Corrige que una rueda avance un poco más que la otra (el robot se va
+         curveado): + = la izquierda da más pasos (se va menos hacia la izquierda), − = la derecha. Se guarda.
+         Ej.: V36:15 = 1,5 %. La app lo calibra: «se fue a la izquierda» / «se fue a la derecha».
+    V37  fuerza de los motores: 1 = fuerte (paso entero con las dos bobinas prendidas, de fábrica) · 0 = suave
+         (medio paso, como hasta carro-0.8). Se guarda.
 
   La hoja (desde carro-0.7). El robot sabe dónde está contando los pasos de cada rueda, sin sensores:
     CERO            el 0,0 es donde está el marcador ahora, mirando hacia +x. Se pone el robot en la esquina
@@ -97,7 +102,7 @@
   (ver ota.h). Mientras llega, el robot queda quieto y no acepta manejo ni escritura.
 
   Otros mensajes (por la app o el Monitor Serie a 115200; todos piden la clave menos PING):
-    SYNC                  la placa responde con su versión (VER:carro-0.8) y el estado actual
+    SYNC                  la placa responde con su versión (VER:carro-0.9) y el estado actual
     OTA:<tamaño>:<md5>    recibe una versión nueva por Wi-Fi (ver ota.h)
     TEST                  la rueda izquierda y después la derecha dan un cuarto de vuelta hacia ADELANTE, y el
                           lápiz baja y sube: OK:PRUEBA <qué se mueve> por cada parte y al final
@@ -107,10 +112,31 @@
     PING                  responde PONG
     MOTOR:I:32,33,25,26   cambia los pines de la rueda izquierda (IN1 a IN4 de su ULN2003); MOTOR:D:... la derecha
     LAPIZ:27,14           cambia los pines del lápiz (IN1 e IN2 del L298N)
+    LAPIZ:ES:ABAJO        el marcador está abajo ahora (o LAPIZ:ES:ARRIBA): corrige lo que la placa recuerda, sin
+                          moverlo. Para cuando quedó al revés (se apagó a mitad de camino, o se movió a mano).
+    MOTORES:CAMBIAR       la rueda izquierda pasa a ser la derecha (sus pines y su sentido): para cuando quedaron
+                          conectadas al revés y «gira a la derecha» giraba a la izquierda.
     FABRICA               vuelve a los pines y medidas de fábrica (la clave no se borra)
   Los cambios se guardan en la placa. Los números se revisan (MOTOR:I:abc da ERR en vez de usar 0), los
   GPIO 1 y 3 (Monitor Serie), 6 a 11 (memoria) y 21, 22, 23 y 4 (las pantallas) no se aceptan, y una línea
   de más de 120 letras se descarta entera.
+
+  Cambios de carro-0.9 (respecto de carro-0.8):
+    - Más fuerza: las ruedas van a paso entero con las dos bobinas siempre prendidas (V37:1, de fábrica). Con medio
+      paso, en la mitad de las posiciones empujaba una sola bobina y el motor perdía pasos con el peso del robot: se
+      iba curveado, giraba de menos y las letras salían torcidas (una O parecía una V). Se sigue contando en medios
+      pasos (4096 por vuelta): las medidas, la hoja y la escritura no cambian.
+    - Más rápido: el joystick y el acelerador llegan a 960 medios pasos por segundo (antes 800) y los pasos medidos
+      (MOVER y GIRAR, los de la voz) y el ir a un punto a 800 (antes 600). Escribiendo sigue a 600: ahí manda la
+      precisión. En un paso medido las dos ruedas terminan juntas aunque una dé más pasos (por el recto).
+    - Recto (V36): corrige que una rueda avance un poco más que la otra. Vale para manejar, la voz, ir a un punto y
+      escribir, y para saber dónde está.
+    - El marcador espera a apoyarse: después de bajarlo, el robot espera 250 ms antes de trazar, y 120 ms después
+      de subirlo antes de moverse. Así la línea no empieza tarde ni el marcador se arrastra al irse.
+    - LAPIZ:ES:ABAJO / LAPIZ:ES:ARRIBA: si el marcador quedó al revés de lo que recuerda la placa, se corrige sin
+      moverlo. Antes, en ese caso, «bajar» no hacía nada (creía que ya estaba abajo) y el robot no escribía.
+    - MOTORES:CAMBIAR: si la izquierda y la derecha quedaron conectadas al revés, se cambian desde la app.
+    - FABRICA también vuelve el recto a 0 y la fuerza a fuerte.
 
   Cambios de carro-0.8 (respecto de carro-0.7):
     - MOVER y GIRAR: un paso medido (avanzar o retroceder tantos mm, girar tantos grados) que termina solo. Así la
@@ -155,7 +181,7 @@
 #include "escritura.h"
 
 // ============ CONFIGURACIÓN ============
-#define FW_VERSION  "carro-0.8"
+#define FW_VERSION  "carro-0.9"
 #define DEVICE_NAME "Carrito 4x4"              // la red y el Bluetooth de siempre: la app lo sigue encontrando
 #define USE_WIFI    1                          // 1 = crear también la red Wi-Fi propia del robot
 #if USE_WIFI
@@ -171,13 +197,19 @@ const int32_t  TEST_STEPS = 1024;              // TEST: un cuarto de vuelta
 const unsigned MAX_LINE = 120;                 // una línea más larga se descarta entera
 
 // Motores paso a paso. Una interrupción cada STEP_TICK_US da los pasos, aunque loop() esté ocupado (la
-// pantalla, el Wi-Fi): así el robot avanza parejo. Medio paso: 4096 por vuelta de la rueda (PASOS_VUELTA).
+// pantalla, el Wi-Fi): así el robot avanza parejo. Todo se cuenta en medios pasos: 4096 por vuelta de la rueda
+// (PASOS_VUELTA), aunque con fuerza (V37, paso entero) el motor avance de a dos.
 const uint32_t STEP_TICK_US = 100;             // 10 000 revisiones por segundo
 const uint32_t TICK_HZ = 1000000 / STEP_TICK_US;
-const int32_t  DRIVE_MAX_RATE = 800;           // medios pasos por segundo con el joystick a fondo (~12 vueltas por minuto)
+const int32_t  DRIVE_MAX_RATE = 960;           // medios pasos por segundo con el joystick a fondo (~14 vueltas por minuto)
 const int32_t  DRIVE_RAMP = 20;                // cuánto puede cambiar la velocidad cada 5 ms (arranque suave)
 const int32_t  WRITE_MAX_RATE = 600, WRITE_MIN_RATE = 150;   // escribiendo: más lento y parejo
 const int32_t  WRITE_RAMP_STEPS = 120;         // pasos para llegar a la velocidad (y para frenar al final del trazo)
+const int32_t  MOVE_MAX_RATE = 800;            // pasos medidos (la voz) e ir a un punto: más rápido que escribiendo
+const int32_t  MOVE_RAMP_STEPS = 180;
+const uint32_t PEN_SETTLE_DOWN_MS = 250;       // con el marcador recién bajado, espera a que se apoye antes de trazar
+const uint32_t PEN_SETTLE_UP_MS = 120;         // y recién subido, a que se despegue del papel antes de moverse
+const int16_t  RECTO_MAX = 80;                 // V36: hasta un 8 % de diferencia entre las ruedas
 const uint32_t COILS_OFF_MS = 300;             // quieto este tiempo: las bobinas se apagan
 const uint32_t POSE_REPORT_MS = 150;           // moviéndose, dice dónde está como mucho cada este tiempo
 const uint32_t FACE_REPORT_MS = 80;            // la cara para la app, como mucho cada este tiempo
@@ -190,7 +222,7 @@ const int      BOOT_PIN = 0;
 
 enum : uint8_t { VPIN_JOY = 20, VPIN_THROTTLE = 24, VPIN_REVERSE = 25, VPIN_INVERT = 27,
                  VPIN_PEN = 28, VPIN_JOB = 29, VPIN_MEASURES = 30, VPIN_POSE = 31, VPIN_PAPER = 32,
-                 VPIN_FACE = 33, VPIN_FACE_LABEL = 34, VPIN_FACE_TEXT = 35 };
+                 VPIN_FACE = 33, VPIN_FACE_LABEL = 34, VPIN_FACE_TEXT = 35, VPIN_STRAIGHT = 36, VPIN_STRONG = 37 };
 
 // De dónde llegó una línea. Cada conexión entrega la clave por su cuenta (igual que la casa).
 enum Src : uint8_t { SRC_SERIAL, SRC_BLE, SRC_TCP, SRC_NONE };
@@ -245,6 +277,7 @@ bool testRunning() { return testPart >= 0; }
 // Mientras dura, el joystick no lo mueve. Ver TRABAJOS.
 Job job = JOB_NONE;
 bool jobStepBusy = false;    // el paso actual (un trazo, un giro o el lápiz) todavía se está haciendo
+uint32_t settleFor = 0, settleUntil = 0;   // el marcador recién movido: cuánto esperar y hasta cuándo (0 = nada)
 Src jobSrc = SRC_NONE;       // quién lo pidió: si se desconecta, se detiene
 Escritor writer;
 Conversor wheels;
@@ -368,6 +401,14 @@ portMUX_TYPE stepMux = portMUX_INITIALIZER_UNLOCKED;
 hw_timer_t* stepTimer = nullptr;
 uint32_t idleSince[2] = {0, 0};          // desde cuándo está quieta cada rueda (para apagar sus bobinas)
 int32_t moveTotal = 0;                   // pasos del movimiento contado más largo (para la rampa)
+int32_t moveSteps[2] = {0, 0};           // pasos de cada rueda en el movimiento contado (para que terminen juntas)
+
+// V37: con fuerza, paso entero con dos bobinas siempre prendidas; si no, medio paso. V36: recto, en milésimos
+// (+ = la rueda izquierda da más pasos que la derecha para la misma distancia).
+volatile bool fullStep = true;
+int16_t rectoPm = 0;
+double rectoL() { return 1 + rectoPm / 1000.0; }
+double rectoR() { return 1 - rectoPm / 1000.0; }
 
 void IRAM_ATTR onStepTick() {
   portENTER_CRITICAL_ISR(&stepMux);
@@ -376,16 +417,20 @@ void IRAM_ATTR onStepTick() {
     const int32_t r = m.rate;
     if (r == 0) continue;
     m.acc += r > 0 ? r : -r;
-    if (m.acc < TICK_HZ) continue;
-    m.acc -= TICK_HZ;
-    m.phase = (m.phase + ((r > 0) != m.inverted ? 1 : 7)) & 7;
+    // Con fuerza (paso entero) avanza de a dos medios pasos, de una fase de dos bobinas a la siguiente (las impares
+    // de HALF_STEP). Si quedó en una de una bobina, el primer paso es de uno: así llega a una de dos.
+    int32_t n = fullStep && (m.phase & 1) ? 2 : 1;
+    if (m.left > 0 && m.left < n) n = m.left;
+    if (m.acc < (uint32_t)n * TICK_HZ) continue;
+    m.acc -= (uint32_t)n * TICK_HZ;
+    m.phase = (m.phase + ((r > 0) != m.inverted ? n : 8 - n)) & 7;
     GPIO.out_w1tc = m.offLo[m.phase];
     GPIO.out1_w1tc.val = m.offHi[m.phase];
     GPIO.out_w1ts = m.onLo[m.phase];
     GPIO.out1_w1ts.val = m.onHi[m.phase];
     m.energized = true;
-    m.pos += r > 0 ? 1 : -1;
-    if (m.left > 0 && --m.left == 0) { m.rate = 0; m.acc = 0; }
+    m.pos += r > 0 ? n : -n;
+    if (m.left > 0 && (m.left -= n) == 0) { m.rate = 0; m.acc = 0; }
   }
   portEXIT_CRITICAL_ISR(&stepMux);
 }
@@ -439,6 +484,8 @@ void setMotor(int i, int32_t rate, int32_t count) {
 // misma velocidad, así un giro en el lugar no corre el marcador. La rampa la lleva loopMotion().
 void startMove(int32_t l, int32_t r) {
   moveTotal = max(abs(l), abs(r));
+  moveSteps[0] = abs(l);
+  moveSteps[1] = abs(r);
   setMotor(0, l > 0 ? WRITE_MIN_RATE : -WRITE_MIN_RATE, abs(l));
   setMotor(1, r > 0 ? WRITE_MIN_RATE : -WRITE_MIN_RATE, abs(r));
 }
@@ -462,8 +509,8 @@ void computeTargets() {
   int biggest = max(abs(left), abs(right));
   if (biggest > 100) { left = left * 100 / biggest; right = right * 100 / biggest; }
 
-  driveTarget[0] = left * DRIVE_MAX_RATE / 100;
-  driveTarget[1] = right * DRIVE_MAX_RATE / 100;
+  driveTarget[0] = (int32_t)lround(left * DRIVE_MAX_RATE / 100.0 * rectoL());   // con el recto, derecho
+  driveTarget[1] = (int32_t)lround(right * DRIVE_MAX_RATE / 100.0 * rectoR());
 
   String now = "Ruedas: izquierda " + String(left) + " % · derecha " + String(right) + " %";
   if (now != lastPrinted) { Serial.println(now); lastPrinted = now; caraDrive(left, right); }
@@ -565,7 +612,7 @@ void loopPose(uint32_t now) {
     poseL = l;
     poseR = r;
     const double porMm = PASOS_VUELTA / (PI * cfg.wheelMm);
-    const double sl = dl / porMm, sr = dr / porMm, ds = (sl + sr) / 2, dth = (sr - sl) / cfg.trackMm;
+    const double sl = dl / (porMm * rectoL()), sr = dr / (porMm * rectoR()), ds = (sl + sr) / 2, dth = (sr - sl) / cfg.trackMm;
     poseX += ds * cos(poseTh + dth / 2);
     poseY += ds * sin(poseTh + dth / 2);
     poseTh = angleNorm(poseTh + dth);
@@ -599,10 +646,19 @@ void loopMotion(uint32_t now) {
   if (busy() || testRunning()) {
     int32_t remaining = max((int32_t)motor[0].left, (int32_t)motor[1].left);
     if (remaining > 0) {
+      // La voz (MOVER, GIRAR) e ir a un punto van más rápido; escribiendo manda la precisión.
+      const bool quick = job == JOB_MOVE || job == JOB_GOTO;
+      const int32_t top = quick ? MOVE_MAX_RATE : WRITE_MAX_RATE, ramp = quick ? MOVE_RAMP_STEPS : WRITE_RAMP_STEPS;
       int32_t edge = min(moveTotal - remaining, remaining);
-      int32_t v = WRITE_MIN_RATE + (WRITE_MAX_RATE - WRITE_MIN_RATE) * min(edge, WRITE_RAMP_STEPS) / WRITE_RAMP_STEPS;
+      int32_t v = WRITE_MIN_RATE + (top - WRITE_MIN_RATE) * min(edge, ramp) / ramp;
       portENTER_CRITICAL(&stepMux);
-      for (Stepper& m : motor) if (m.left > 0) m.rate = m.rate > 0 ? v : -v;
+      for (int i = 0; i < 2; i++) {
+        Stepper& m = motor[i];
+        if (m.left <= 0) continue;
+        // Cada rueda a su parte de la velocidad: si una da más pasos (el recto), las dos terminan a la vez.
+        const int32_t w = moveTotal > 0 ? max((int32_t)1, (int32_t)((int64_t)v * moveSteps[i] / moveTotal)) : v;
+        m.rate = m.rate > 0 ? w : -w;
+      }
       portEXIT_CRITICAL(&stepMux);
     }
   } else {
@@ -719,6 +775,7 @@ bool canStartJob(Src src) {
 
 void beginJob(Src src, Job kind) {
   stopNow(nullptr);
+  settleFor = settleUntil = 0;
   wheels.reiniciar();
   job = kind;
   jobStepBusy = false;
@@ -799,6 +856,7 @@ void stopJob(const char* why) {
   const bool wasWriting = job == JOB_WRITE;
   job = JOB_NONE;
   jobStepBusy = false;
+  settleFor = settleUntil = 0;
   haltWheels();
   movePen(false);
   reportJob();
@@ -831,6 +889,11 @@ void loopJob() {
   if (jobStepBusy) {
     if (!moveDone() || penBusy()) return;
     jobStepBusy = false;
+    if (settleFor) { settleUntil = millis() + settleFor; settleFor = 0; }
+  }
+  if (settleUntil) {                       // el marcador termina de apoyarse (o de despegarse) antes de seguir
+    if ((int32_t)(millis() - settleUntil) < 0) return;
+    settleUntil = 0;
   }
   Paso p;
   if (!nextJobStep(p)) { finishJob(); return; }
@@ -841,13 +904,14 @@ void loopJob() {
       caraWrite(writeLetter, writeTotal);
       return;
     case PASO_LAPIZ:
+      if ((p.valor > .5f) != penDown) settleFor = p.valor > .5f ? PEN_SETTLE_DOWN_MS : PEN_SETTLE_UP_MS;
       movePen(p.valor > .5f);
       jobStepBusy = true;
       return;
     case PASO_GIRO:
     case PASO_AVANCE: {
       int32_t l, r;
-      wheels.pasos(p, Medidas{(float)cfg.wheelMm, (float)cfg.trackMm}, l, r);
+      wheels.pasos(p, Medidas{(float)cfg.wheelMm, (float)cfg.trackMm, rectoPm / 1000.0f}, l, r);
       startMove(l, r);
       jobStepBusy = true;
       return;
@@ -1029,12 +1093,31 @@ String measuresString() {
   return String(cfg.wheelMm) + "," + String(cfg.trackMm) + "," + String(cfg.letterMm) + "," + String(cfg.penMs);
 }
 
+void reportStraight() { sendLine("V" + String(VPIN_STRAIGHT) + ":" + String(rectoPm)); }
+void reportStrong() { sendLine("V" + String(VPIN_STRONG) + ":" + String(fullStep ? 1 : 0)); }
+
+void loadMotion() {
+  prefs.begin("carro", true);
+  rectoPm = constrain(prefs.getShort("recto", 0), -RECTO_MAX, RECTO_MAX);
+  fullStep = prefs.getBool("pasoEntero", true);
+  prefs.end();
+}
+
+void saveMotion() {
+  prefs.begin("carro", false);
+  if (prefs.getShort("recto", 0) != rectoPm) prefs.putShort("recto", rectoPm);   // solo si cambió
+  if (prefs.getBool("pasoEntero", true) != fullStep) prefs.putBool("pasoEntero", fullStep);
+  prefs.end();
+}
+
 void sync() {
   sendLine("VER:" FW_VERSION);
   sendLine("V" + String(VPIN_REVERSE) + ":" + String(reverseGear ? 1 : 0));
   sendLine("V" + String(VPIN_THROTTLE) + ":" + String(throttle));
   sendLine("V" + String(VPIN_INVERT) + ":" + invertString());
   sendLine("V" + String(VPIN_MEASURES) + ":" + measuresString());
+  reportStraight();
+  reportStrong();
   reportFaceText();
   reportPen();       // la app muestra el lápiz y la escritura porque la placa los dice
   reportJob();
@@ -1204,6 +1287,50 @@ void handleInvert(String v) {               // 0101 (o 010, como antes: las pant
   sendLine("V" + String(VPIN_INVERT) + ":" + invertString());
 }
 
+void handleStraight(int v) {                // V36:15
+  if (v < -RECTO_MAX || v > RECTO_MAX) { sendLine("ERR:V36 va de -80 a 80 (milesimos: 15 = 1,5 %)"); reportStraight(); return; }
+  if (busy()) { sendLine("ERR:espera a que el robot termine para cambiar el recto"); reportStraight(); return; }
+  if (v != rectoPm) {
+    rectoPm = v;
+    saveMotion();
+    computeTargets();   // si está manejando, se aplica enseguida
+  }
+  reportStraight();
+}
+
+void handleStrong(int v) {                  // V37:1
+  if ((v != 0) != fullStep) {
+    if (busy()) { sendLine("ERR:espera a que el robot termine para cambiar la fuerza"); reportStrong(); return; }
+    fullStep = v != 0;
+    saveMotion();
+  }
+  reportStrong();
+}
+
+// LAPIZ:ES:ABAJO / ARRIBA: el marcador está así ahora (se apagó a mitad de camino, o alguien lo movió). Se corrige lo
+// que la placa recuerda, sin mover el motor: si no, «bajar» no hacía nada porque creía que ya estaba abajo.
+void handlePenIs(Src src, bool down) {
+  if (busy()) { reply(src, String("ERR:") + jobText() + ": toca Parar primero"); return; }
+  if (penBusy()) { writePen(0); penDir = 0; }
+  penDown = down;
+  savePen();
+  reportPen();
+}
+
+// MOTORES:CAMBIAR: la izquierda pasa a ser la derecha, con sus pines y su sentido. Para cuando quedaron conectadas
+// al revés: «gira a la derecha» giraba a la izquierda y las letras salían al espejo.
+void swapWheels() {
+  stopEverything("se cambiaron las ruedas");
+  releaseAll();
+  for (int k = 0; k < 4; k++) { const int8_t t = cfg.motor[0][k]; cfg.motor[0][k] = cfg.motor[1][k]; cfg.motor[1][k] = t; }
+  const uint8_t l = cfg.invertMask & 1, r = (cfg.invertMask >> 1) & 1;
+  cfg.invertMask = (cfg.invertMask & ~0b11) | (l << 1) | r;
+  saveConfig();
+  setupAll();
+  sendLine("OK:ruedas cambiadas: izquierda IN " + pinList(cfg.motor[0], 4) + " · derecha IN " + pinList(cfg.motor[1], 4));
+  sendLine("V" + String(VPIN_INVERT) + ":" + invertString());
+}
+
 void handleMeasures(const String& v) {      // 65,120,30,1000
   int m[4];
   if (parseList(v, m, 4) != 4 || m[0] < 20 || m[0] > 150 || m[1] < 40 || m[1] > 400 || m[2] < 10 || m[2] > 200 ||
@@ -1288,7 +1415,7 @@ void handleOta(Src src, const String& arg) {
 bool movesSomething(const String& up) {
   return up == "TEST" || up == "FABRICA" || up.startsWith("MOTOR:") || up.startsWith("LAPIZ:") ||
          up.startsWith("ESCRIBIR:") || up.startsWith("IR:") || up == "ALINEAR" || up.startsWith("MOVER:") ||
-         up.startsWith("GIRAR:") || up.startsWith("V" + String(VPIN_JOY) + ":") ||
+         up.startsWith("GIRAR:") || up.startsWith("MOTORES:") || up.startsWith("V" + String(VPIN_JOY) + ":") ||
          up.startsWith("V" + String(VPIN_THROTTLE) + ":") || up.startsWith("V" + String(VPIN_PEN) + ":");
 }
 
@@ -1327,11 +1454,14 @@ void handleLine(Src src, String line) {
   if (up == "FABRICA") {
     stopEverything("cambiaron los pines");
     releaseAll(); cfg = DEFAULTS; saveConfig(); setupAll();
+    rectoPm = 0; fullStep = true; saveMotion();
     sendLine("OK:pines y medidas de fabrica"); showPins();
     sync();
     return;
   }
   if (up.startsWith("MOTOR:")) { handleMotorPins(line.substring(6)); return; }
+  if (up == "MOTORES:CAMBIAR") { swapWheels(); return; }
+  if (up == "LAPIZ:ES:ABAJO" || up == "LAPIZ:ES:ARRIBA") { handlePenIs(src, up == "LAPIZ:ES:ABAJO"); return; }
   if (up.startsWith("LAPIZ:")) { handlePenPins(line.substring(6)); return; }
 
   int colon = line.indexOf(':');
@@ -1340,7 +1470,8 @@ void handleLine(Src src, String line) {
   if (up[0] != 'V' || colon < 2 || !parseIntStrict(line.substring(1, colon), vpin)) { reply(src, "ERR:no entiendo " + line); return; }
   String v = line.substring(colon + 1);
   int n = 0;   // valor de los pines que llevan un solo número
-  bool single = vpin == VPIN_THROTTLE || vpin == VPIN_REVERSE || vpin == VPIN_PEN || vpin == VPIN_FACE_TEXT;
+  bool single = vpin == VPIN_THROTTLE || vpin == VPIN_REVERSE || vpin == VPIN_PEN || vpin == VPIN_FACE_TEXT ||
+                vpin == VPIN_STRAIGHT || vpin == VPIN_STRONG;
   if (single && !parseIntStrict(v, n)) { reply(src, "ERR:V" + String(vpin) + " necesita un numero"); return; }
 
   switch (vpin) {
@@ -1382,6 +1513,8 @@ void handleLine(Src src, String line) {
     case VPIN_INVERT: handleInvert(v); return;
     case VPIN_MEASURES: handleMeasures(v); return;
     case VPIN_PAPER: handlePaper(v); return;
+    case VPIN_STRAIGHT: handleStraight(n); return;
+    case VPIN_STRONG: handleStrong(n); return;
     case VPIN_FACE_TEXT:
       if ((n != 0) != caraHasText()) {     // solo se graba si cambió
         caraText(n != 0);
@@ -1647,6 +1780,7 @@ void loopFace(uint32_t now) {
 // ============ PROGRAMA PRINCIPAL ============
 void setup() {
   loadConfig();
+  loadMotion();          // la fuerza y el recto, antes de mover nada
   setupAll();            // ruedas quietas y lápiz detenido lo antes posible
   loadPen();
   loadPaper();

@@ -9,7 +9,7 @@ import 'link.dart';
 import 'protocol.dart';
 
 /// Placa simulada dentro del teléfono. Sirve para probar y mostrar la app sin hardware.
-/// El «carro» de la demo es el robot que escribe (como carro-0.8): lápiz, escritura, medidas, la hoja con su
+/// El «carro» de la demo es el robot que escribe (como carro-0.9): lápiz, escritura, medidas, la hoja con su
 /// 0,0 y su cerca, ir a un punto, pasos medidos (MOVER y GIRAR, los de la voz), la prueba y la cara.
 class DemoLink extends DeviceLink {
   final String profile; // 'casa' o 'carro'
@@ -29,6 +29,10 @@ class DemoLink extends DeviceLink {
   /// Letras en las pantallas de los ojos (V35): como carro-0.8 de fábrica, sin letras.
   bool _faceText = false;
   String _measures = '65,120,30,1000';
+
+  /// Recto (V36) y fuerza (V37), como carro-0.9 de fábrica.
+  int _straight = 0;
+  bool _strong = true;
 
   /// La escritura, ir a un punto o la prueba: una sola cosa a la vez, como en la placa.
   Timer? _job;
@@ -358,6 +362,8 @@ class DemoLink extends DeviceLink {
     if (m.kind == 'SYNC') {
       emitLine('V${CarPins.invert}:$_invert');
       emitLine('V${CarPins.measures}:$_measures');
+      emitLine('V${CarPins.straight}:$_straight');
+      emitLine('V${CarPins.strong}:${_strong ? 1 : 0}');
       emitLine('V${CarPins.faceText}:${_faceText ? 1 : 0}');
       emitLine('V${CarPins.pen}:${_pen ? 1 : 0}');
       emitLine('V${CarPins.writing}:0');
@@ -385,6 +391,25 @@ class DemoLink extends DeviceLink {
       return turn ? _stepBy(deg: v.toDouble(), ok: 'OK:GIRAR $v') : _stepBy(mm: v.toDouble(), ok: 'OK:MOVER $v');
     }
     if (line.startsWith('ESCRIBIR:')) return _write(line.substring('ESCRIBIR:'.length));
+    if (line.toUpperCase() == 'MOTORES:CAMBIAR') {
+      _invert = '${_invert[1]}${_invert[0]}${_invert.substring(2)}';
+      emitLine('OK:ruedas cambiadas');
+      return emitLine('V${CarPins.invert}:$_invert');
+    }
+    if (line.toUpperCase() == 'LAPIZ:ES:ABAJO' || line.toUpperCase() == 'LAPIZ:ES:ARRIBA') {
+      _pen = line.toUpperCase().endsWith('ABAJO');
+      return emitLine('V${CarPins.pen}:${_pen ? 1 : 0}');
+    }
+    if (m.pin == CarPins.straight && int.tryParse(m.value) != null) {
+      final v = int.parse(m.value);
+      if (v.abs() > 80) return emitLine('ERR:V36 va de -80 a 80 (milesimos: 15 = 1,5 %)');
+      _straight = v;
+      return emitLine('V${CarPins.straight}:$_straight');
+    }
+    if (m.pin == CarPins.strong && int.tryParse(m.value) != null) {
+      _strong = m.value != '0';
+      return emitLine('V${CarPins.strong}:${_strong ? 1 : 0}');
+    }
     if (m.pin == CarPins.invert && RegExp(r'^[01]{3,4}$').hasMatch(m.value)) {
       _invert = m.value.length == 4 ? m.value : m.value + _invert[3]; // con tres, las pantallas quedan igual
       return emitLine('V${CarPins.invert}:$_invert');

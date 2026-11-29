@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="oscuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Auto Robot · Control Domótica</title>
+<meta name="description" content="Un robot que escribe: lo manejas con el teléfono o con la voz y dibuja letras con un marcador. Pruébalo aquí y baja la app.">
+<meta name="theme-color" content="#000000">
+<meta property="og:title" content="Auto Robot · Control Domótica">
+<meta property="og:description" content="Un robot que escribe, se maneja con el teléfono y obedece a la voz. Pruébalo y baja la app.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23000'/%3E%3Crect x='7' y='11' width='7' height='9' rx='2.5' fill='%238FDFFF'/%3E%3Crect x='18' y='11' width='7' height='9' rx='2.5' fill='%238FDFFF'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../feria/feria.css">
+<link rel="stylesheet" href="../feria/robot.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#inicio" aria-label="Arriba">
+    <span class="name">Control Domótica</span><span class="sep"></span><span class="section">Robot</span>
+  </a>
+  <a class="get" href="#bajar"><i data-ic="download"></i>Bajar app</a>
+</header>
+
+<main id="inicio">
+  <div class="hero">
+    <span class="kicker"><span class="dot"></span>Proyecto en la feria</span>
+    <h1>Un robot que escribe</h1>
+    <p class="lead">Lo manejas con el teléfono o con la voz, y con un marcador dibuja letras sobre una hoja. Pruébalo aquí abajo.</p>
+    <div class="face big" id="face-hero" aria-label="Los ojos del robot: dos pantallitas que parpadean y miran"></div>
+    <div class="actions">
+      <a class="pill primary" href="#bajar"><i data-ic="download"></i>Bajar la app</a>
+      <a class="pill" href="#probar"><i data-ic="write"></i>Hazlo escribir</a>
+    </div>
+  </div>
+
+  <section id="probar">
+    <div class="head reveal">
+      <span class="eyebrow"><i data-ic="write"></i>Escribir</span>
+      <h2>Escribe una palabra y míralo dibujarla</h2>
+      <p class="lead">Son las mismas letras de un solo trazo que dibuja el robot de verdad: baja el marcador, traza, lo sube y pasa a la siguiente.</p>
+    </div>
+    <div class="panel big write reveal d1">
+      <div class="sheet-top">
+        <span class="eyebrow"><i data-ic="ruler"></i>Hoja · Carta</span>
+        <span class="progress" id="progress">Listo</span>
+      </div>
+      <div class="sheet" id="sheet"></div>
+      <form class="write-form" id="write-form" autocomplete="off">
+        <input id="text" name="text" maxlength="24" placeholder="Escribe algo" aria-label="Texto para que el robot lo escriba" enterkeyhint="send" spellcheck="false" autocapitalize="characters">
+        <button class="pill primary" id="write-btn" type="submit"><i data-ic="pen"></i><span>Escribir</span></button>
+      </form>
+      <p class="small hint" id="write-hint">Letras, números y signos simples, hasta 24. Prueba tu nombre.</p>
+    </div>
+  </section>
+
+  <section id="manejar">
+    <div class="head reveal">
+      <span class="eyebrow"><i data-ic="steering"></i>Manejar</span>
+      <h2>Como un auto a control remoto, pero con ojos</h2>
+      <p class="lead">Arrastra el volante. Los ojos miran hacia donde gira, igual que en el robot.</p>
+    </div>
+    <div class="panel big drive reveal d1">
+      <div class="field" id="field"></div>
+      <div class="drive-row">
+        <div class="stick" id="stick" aria-label="Volante: arrastra para manejar" role="application">
+          <div class="ring"></div><div class="cross"></div>
+          <div class="knob" id="knob"><i data-ic="steering"></i></div>
+        </div>
+        <div class="drive-side">
+          <div class="face small" id="face-drive" aria-hidden="true"></div>
+          <div class="drive-state"><span class="eyebrow">Ahora</span><b id="drive-state">Quieto</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="voice reveal" id="voice">
+      <div class="words">
+        <span class="eyebrow" id="voice-label">O dile</span>
+        <span class="said" id="said">«Adelante»</span>
+        <span class="result" id="result"><i data-ic="check"></i><span>Hecho</span></span>
+      </div>
+      <div class="mic"><i data-ic="micFill"></i></div>
+    </div>
+    <div class="phrases reveal d1" id="phrases" aria-label="Órdenes de voz para probar"></div>
+  </section>
+
+  <section id="como">
+    <div class="head reveal">
+      <span class="eyebrow"><i data-ic="board"></i>Por dentro</span>
+      <h2>Una placa, dos motores y un lápiz</h2>
+    </div>
+    <div class="facts reveal d1">
+      <div><span class="disc"><i data-ic="board"></i></span><b>ESP32</b><span>La placa que recibe las órdenes del teléfono por Bluetooth o Wi‑Fi</span></div>
+      <div><span class="disc"><i data-ic="speed"></i></span><b>2 motores paso a paso</b><span>Cuentan cada pasito: así sabe cuánto avanzó y cuánto giró</span></div>
+      <div><span class="disc"><i data-ic="pen"></i></span><b>Un marcador</b><span>Un motorcito lo baja para escribir y lo sube para moverse sin rayar</span></div>
+      <div><span class="disc"><i data-ic="eye"></i></span><b>2 pantallitas OLED</b><span>Sus ojos: parpadean, miran y se ponen contentos</span></div>
+    </div>
+  </section>
+
+  <section id="bajar">
+    <div class="head reveal">
+      <span class="eyebrow"><i data-ic="download"></i>Llévatelo</span>
+      <h2>Baja la app y pruébalo en tu teléfono</h2>
+      <p class="lead">Trae un robot de demostración: manéjalo, hazlo escribir y mira su cara en vivo.</p>
+    </div>
+    <div class="get-app">
+      <div class="shot land reveal"><img src="../feria/img/robot.webp" width="1120" height="518" alt="La app con el panel del robot: manejar, la cara en vivo, la hoja, el lápiz y parar" loading="lazy"></div>
+      <div data-android class="get-app">
+        <a class="pill primary wide" data-apk="arm64" href="https://github.com/Samestves/Domotica-Control-App/releases/latest"><i data-ic="download"></i>Descargar para Android</a>
+        <div class="dl-meta"><span data-version>Alpha</span><span data-size>APK</span><span>Gratis</span></div>
+        <ol class="steps reveal">
+          <li><b>Descárgala</b><span class="small">Si Chrome pregunta, toca «Descargar de todas formas».</span></li>
+          <li><b>Ábrela</b><span class="small">Toca el aviso de descarga o búscala en «Archivos».</span></li>
+          <li><b>Instálala</b><span class="small">Android pide permiso para instalar desde Chrome: actívalo una vez. Si avisa que la app no viene de Play Store, toca «Más detalles» → «Instalar de todas formas».</span></li>
+        </ol>
+        <a class="alt" data-apk="armeabi" href="https://github.com/Samestves/Domotica-Control-App/releases/latest">¿Teléfono viejo y no instala? Prueba esta versión</a>
+      </div>
+      <div data-ios hidden class="note calm">
+        <span class="disc"><i data-ic="info"></i></span><b>La app es para Android</b>
+        <span class="small">En iPhone no se puede instalar, pero puedes hacer escribir y manejar al robot aquí arriba.</span>
+      </div>
+      <div class="note reveal">
+        <span class="disc"><i data-ic="lock"></i></span><b>El robot tiene clave</b>
+        <span class="small">El robot de verdad solo obedece a quien sabe su clave, así nadie lo maneja desde el público. En la app, abre <b>Auto Robot (demo)</b>: funciona sin clave y sin robot.</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <a class="next reveal" href="../casa/">
+      <span class="disc"><i data-ic="house"></i></span>
+      <span class="t"><span class="eyebrow">También en la feria</span><b>La casa domótica</b></span>
+      <i data-ic="arrowRight"></i>
+    </a>
+  </section>
+</main>
+
+<footer>
+  <span class="name">Control Domótica</span>
+  Hecho por el equipo para la feria · <span data-version>Alpha</span>
+</footer>
+
+<script type="module" src="../feria/robot.js"></script>
+</body>
+</html>

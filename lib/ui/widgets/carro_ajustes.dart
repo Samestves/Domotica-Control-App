@@ -9,6 +9,7 @@ import '../../state/app_state.dart';
 import '../theme.dart';
 import 'clave.dart';
 import 'kit.dart';
+import 'robot_calibrar.dart';
 import 'robot_tiles.dart';
 import 'status.dart';
 
@@ -21,7 +22,8 @@ const _robotParts = ['Rueda izquierda', 'Rueda derecha', 'Lápiz', 'Pantallas'];
 
 /// Hoja para probar las ruedas (y el lápiz del robot) e invertir lo que gire al revés, sin recablear.
 /// En el robot también tiene sus medidas, para que las letras salgan del tamaño pedido.
-Future<void> showCarroAjustes(BuildContext context, Session session) => showAppSheet<void>(context, (_) => _CarroAjustes(session: session));
+Future<void> showCarroAjustes(BuildContext context, Session session) =>
+    showAppSheet<void>(context, (_) => _CarroAjustes(session: session));
 
 /// «0100» → [false, true, false, false]: un 0/1 por pieza ([n] = 4 en el carrito, 3 en el robot).
 /// Si la placa todavía no lo envió, ninguna invertida.
@@ -106,99 +108,161 @@ class _CarroAjustesState extends State<_CarroAjustes> {
         final inv = invertFlags(_s, n);
         final testing = _testing != null;
         Widget part(int i) => Expanded(
-              child: _WheelTile(
-                label: robot ? _robotParts[i] : _wheelNames[i],
-                onText: robot && i == 3 ? 'De cabeza' : 'Invertida',
-                inverted: inv[i],
-                enabled: on && !testing,
-                onTap: () => _toggle(i, n),
-              ),
-            );
+          child: _WheelTile(
+            label: robot ? _robotParts[i] : _wheelNames[i],
+            onText: robot && i == 3 ? 'De cabeza' : 'Invertida',
+            inverted: inv[i],
+            enabled: on && !testing,
+            onTap: () => _toggle(i, n),
+          ),
+        );
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: robot
-                  ? const SheetHeader(
-                      eyebrow: 'Auto Robot',
-                      title: 'Ruedas y lápiz',
-                      detail: 'Con el robot en el aire, toca «Probar»: cada rueda da un cuarto de vuelta hacia adelante y el '
-                          'lápiz baja y sube. Si algo va al revés, actívalo aquí para invertirlo. Si los ojos se ven '
-                          'al revés, activa «Pantallas».',
-                    )
-                  : const SheetHeader(
-                      eyebrow: 'Auto Robot',
-                      title: 'Ruedas del carrito',
-                      detail: 'Con el carrito en el aire, toca «Probar ruedas»: cada una gira hacia adelante, una por una. '
-                          'Si alguna gira hacia atrás, actívala aquí para invertirla.',
-                    ),
-            ),
-            const SizedBox(height: 16),
-            // Vista desde arriba: adelante arriba, izquierda a la izquierda.
-            if (robot) ...[
-              Row(children: [part(0), const SizedBox(width: 10), part(1)]),
-              const SizedBox(height: 10),
-              Row(children: [part(2), if (n == 4) ...[const SizedBox(width: 10), part(3)]]),
-              // Desde carro-0.8: la franja de mensajes en las pantallas de los ojos (de fábrica, solo los ojos).
-              if (_s.values.containsKey(CarPins.faceText)) ...[
-                const SizedBox(height: 10),
-                _WheelTile(
-                  label: 'Letras en los ojos',
-                  onText: 'Visibles',
-                  offText: 'Ocultas',
-                  inverted: _s.values[CarPins.faceText] == '1',
-                  enabled: on && !testing,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    _s.send(CarPins.faceText, _s.values[CarPins.faceText] == '1' ? 0 : 1);
-                  },
-                ),
-              ],
-            ] else ...[
-              Row(children: [part(0), const SizedBox(width: 10), part(2)]),
-              const SizedBox(height: 10),
-              Row(children: [part(1), const SizedBox(width: 10), part(3)]),
-            ],
-            const SizedBox(height: 16),
-            PillButton(
-              testing ? (_testing!.isEmpty ? 'Probando…' : 'Moviendo: $_testing') : (robot ? 'Probar' : 'Probar ruedas'),
-              icon: testing ? null : Ic.play,
-              leading: testing ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.6, color: c.onInverse)) : null,
-              expand: true,
-              onTap: on && !testing ? _startTest : null,
-            ),
-            if (!on)
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(robot ? 'Conecta el robot para probarlo y ajustarlo.' : 'Conecta el carrito para probar e invertir las ruedas.',
-                    style: T.small.copyWith(color: c.text2), textAlign: TextAlign.center),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: robot
+                    ? const SheetHeader(
+                        eyebrow: 'Auto Robot',
+                        title: 'Ruedas y lápiz',
+                        detail:
+                            'Si se va curveado, gira de más o las letras salen torcidas, calíbralo paso a paso. Con el '
+                            'robot en el aire, «Probar» mueve cada rueda hacia adelante y el lápiz. Si los ojos se ven al '
+                            'revés, activa «Pantallas».',
+                      )
+                    : const SheetHeader(
+                        eyebrow: 'Auto Robot',
+                        title: 'Ruedas del carrito',
+                        detail:
+                            'Con el carrito en el aire, toca «Probar ruedas»: cada una gira hacia adelante, una por una. '
+                            'Si alguna gira hacia atrás, actívala aquí para invertirla.',
+                      ),
               ),
-            if (robot) ...[const SizedBox(height: 18), _MeasuresEditor(session: _s)],
-            if (robot && robotKnowsPaper(_s)) ...[const SizedBox(height: 18), _PaperEditor(session: _s)],
-            const SizedBox(height: 18),
-            RowGroup(children: [
-              if (on && _s.keyed)
-                ListRow(
-                  icon: Ic.lock,
-                  title: 'Cambiar la clave',
-                  detail: 'De 4 a 8 números. Los otros teléfonos tendrán que escribir la nueva.',
-                  onTap: () {
-                    Navigator.pop(context);
-                    showChangeClaveSheet(context, _s);
-                  },
+              const SizedBox(height: 16),
+              // Lo primero: calibrarlo en el piso, paso a paso (dirección, giros, recto, eje y marcador).
+              if (robot) ...[
+                PillButton(
+                  'Calibrar paso a paso',
+                  icon: Ic.wheels,
+                  expand: true,
+                  onTap: on && !testing
+                      ? () {
+                          Navigator.pop(context); // una hoja a la vez: la calibración ocupa el lugar de los ajustes
+                          showRobotCalibration(context, _s);
+                        }
+                      : null,
                 ),
-              // Desconectar vive aquí y no en el panel: es lo que menos se usa al manejar.
-              ListRow(
-                icon: connectionMenuItem(_s).$1,
-                title: connectionMenuItem(_s).$2,
-                onTap: () {
-                  Navigator.pop(context);
-                  toggleConnection(_s);
-                },
+                const SizedBox(height: 6),
+                Text(
+                  'En el piso: que avance derecho, gire justo y el marcador toque el papel. Tarda unos minutos.',
+                  style: T.small.copyWith(color: c.text2),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+              ],
+              // Vista desde arriba: adelante arriba, izquierda a la izquierda.
+              if (robot) ...[
+                Row(children: [part(0), const SizedBox(width: 10), part(1)]),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    part(2),
+                    if (n == 4) ...[const SizedBox(width: 10), part(3)],
+                  ],
+                ),
+                // Desde carro-0.9: la fuerza de los motores (de fábrica, fuertes: paso entero).
+                if (_s.values.containsKey(CarPins.strong)) ...[
+                  const SizedBox(height: 10),
+                  _WheelTile(
+                    label: 'Motores',
+                    onText: 'Fuertes',
+                    offText: 'Suaves',
+                    inverted: _s.values[CarPins.strong] != '0',
+                    enabled: on && !testing,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      _s.send(CarPins.strong, _s.values[CarPins.strong] == '0' ? 1 : 0);
+                    },
+                  ),
+                ],
+                // Desde carro-0.8: la franja de mensajes en las pantallas de los ojos (de fábrica, solo los ojos).
+                if (_s.values.containsKey(CarPins.faceText)) ...[
+                  const SizedBox(height: 10),
+                  _WheelTile(
+                    label: 'Letras en los ojos',
+                    onText: 'Visibles',
+                    offText: 'Ocultas',
+                    inverted: _s.values[CarPins.faceText] == '1',
+                    enabled: on && !testing,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      _s.send(CarPins.faceText, _s.values[CarPins.faceText] == '1' ? 0 : 1);
+                    },
+                  ),
+                ],
+              ] else ...[
+                Row(children: [part(0), const SizedBox(width: 10), part(2)]),
+                const SizedBox(height: 10),
+                Row(children: [part(1), const SizedBox(width: 10), part(3)]),
+              ],
+              const SizedBox(height: 16),
+              PillButton(
+                testing
+                    ? (_testing!.isEmpty ? 'Probando…' : 'Moviendo: $_testing')
+                    : (robot ? 'Probar' : 'Probar ruedas'),
+                icon: testing ? null : Ic.play,
+                leading: testing
+                    ? SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 1.6, color: c.onInverse),
+                      )
+                    : null,
+                expand: true,
+                onTap: on && !testing ? _startTest : null,
               ),
-            ]),
-          ]),
+              if (!on)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    robot
+                        ? 'Conecta el robot para probarlo y ajustarlo.'
+                        : 'Conecta el carrito para probar e invertir las ruedas.',
+                    style: T.small.copyWith(color: c.text2),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              if (robot) ...[const SizedBox(height: 18), _MeasuresEditor(session: _s)],
+              if (robot && robotKnowsPaper(_s)) ...[const SizedBox(height: 18), _PaperEditor(session: _s)],
+              const SizedBox(height: 18),
+              RowGroup(
+                children: [
+                  if (on && _s.keyed)
+                    ListRow(
+                      icon: Ic.lock,
+                      title: 'Cambiar la clave',
+                      detail: 'De 4 a 8 números. Los otros teléfonos tendrán que escribir la nueva.',
+                      onTap: () {
+                        Navigator.pop(context);
+                        showChangeClaveSheet(context, _s);
+                      },
+                    ),
+                  // Desconectar vive aquí y no en el panel: es lo que menos se usa al manejar.
+                  ListRow(
+                    icon: connectionMenuItem(_s).$1,
+                    title: connectionMenuItem(_s).$2,
+                    onTap: () {
+                      Navigator.pop(context);
+                      toggleConnection(_s);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );
@@ -231,16 +295,21 @@ class _WheelTile extends StatelessWidget {
         radius: R.tile,
         border: inverted ? c.amber : null,
         padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(label, style: T.callout, maxLines: 2),
-              const SizedBox(height: 4),
-              Eyebrow(inverted ? onText : offText, color: inverted ? c.amber : c.text3),
-            ]),
-          ),
-          Toggle(value: inverted, activeColor: c.amber, onChanged: enabled ? (_) => onTap() : null),
-        ]),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: T.callout, maxLines: 2),
+                  const SizedBox(height: 4),
+                  Eyebrow(inverted ? onText : offText, color: inverted ? c.amber : c.text3),
+                ],
+              ),
+            ),
+            Toggle(value: inverted, activeColor: c.amber, onChanged: enabled ? (_) => onTap() : null),
+          ],
+        ),
       ),
     );
   }
@@ -261,7 +330,12 @@ class _MeasuresEditorState extends State<_MeasuresEditor> {
 
   static const _labels = ['Diámetro de la rueda', 'Entre las ruedas', 'Alto de las letras', 'El lápiz tarda'];
   static const _units = ['mm', 'mm', 'mm', 'ms'];
-  static const _ranges = [RobotMeasures.wheelRange, RobotMeasures.trackRange, RobotMeasures.letterRange, RobotMeasures.penRange];
+  static const _ranges = [
+    RobotMeasures.wheelRange,
+    RobotMeasures.trackRange,
+    RobotMeasures.letterRange,
+    RobotMeasures.penRange,
+  ];
 
   List<int> _of(RobotMeasures m) => [m.wheelMm, m.trackMm, m.letterMm, m.penMs];
 
@@ -303,62 +377,73 @@ class _MeasuresEditorState extends State<_MeasuresEditor> {
     final usable = s.connected && writingProgress(s) == null;
 
     Widget field(int i) => Expanded(
-          child: Panel(
-            radius: R.tile,
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Eyebrow(_labels[i], maxLines: 1),
-              TextField(
-                controller: _fields[i],
-                enabled: usable,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
-                style: T.heading,
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.only(top: 6),
-                  suffixText: _units[i],
-                  suffixStyle: T.small.copyWith(color: c.text3),
-                ),
+      child: Panel(
+        radius: R.tile,
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Eyebrow(_labels[i], maxLines: 1),
+            TextField(
+              controller: _fields[i],
+              enabled: usable,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+              style: T.heading,
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.only(top: 6),
+                suffixText: _units[i],
+                suffixStyle: T.small.copyWith(color: c.text3),
               ),
-            ]),
-          ),
-        );
-
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 4),
-        child: SheetHeader(
-          eyebrow: 'Medidas',
-          title: 'Del tamaño justo',
-          detail: 'Mide con una regla el diámetro de una rueda y la distancia entre el centro de las dos. '
-              'El marcador va justo en el medio.',
+            ),
+          ],
         ),
       ),
-      const SizedBox(height: 12),
-      Row(children: [field(0), const SizedBox(width: 10), field(1)]),
-      const SizedBox(height: 10),
-      Row(children: [field(2), const SizedBox(width: 10), field(3)]),
-      const SizedBox(height: 12),
-      PillButton(
-        'Guardar medidas',
-        icon: Ic.ruler,
-        expand: true,
-        kind: PillKind.secondary,
-        onTap: usable && changed && problem == null
-            ? () {
-                HapticFeedback.selectionClick();
-                FocusScope.of(context).unfocus();
-                s.send(CarPins.measures, typed.join(','));
-              }
-            : null,
-      ),
-      if (problem != null) ...[
-        const SizedBox(height: 8),
-        Text(problem, style: T.small.copyWith(color: c.amber), textAlign: TextAlign.center),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4),
+          child: SheetHeader(
+            eyebrow: 'Medidas',
+            title: 'Del tamaño justo',
+            detail:
+                'Mide con una regla el diámetro de una rueda y la distancia entre el centro de las dos. '
+                'El marcador va justo en el medio.',
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(children: [field(0), const SizedBox(width: 10), field(1)]),
+        const SizedBox(height: 10),
+        Row(children: [field(2), const SizedBox(width: 10), field(3)]),
+        const SizedBox(height: 12),
+        PillButton(
+          'Guardar medidas',
+          icon: Ic.ruler,
+          expand: true,
+          kind: PillKind.secondary,
+          onTap: usable && changed && problem == null
+              ? () {
+                  HapticFeedback.selectionClick();
+                  FocusScope.of(context).unfocus();
+                  s.send(CarPins.measures, typed.join(','));
+                }
+              : null,
+        ),
+        if (problem != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            problem,
+            style: T.small.copyWith(color: c.amber),
+            textAlign: TextAlign.center,
+          ),
+        ],
       ],
-    ]);
+    );
   }
 }
 
@@ -422,67 +507,80 @@ class _PaperEditorState extends State<_PaperEditor> {
     final saved = robotPaper(s), typed = _typed;
 
     Widget field(String label, TextEditingController ctrl) => Expanded(
-          child: Panel(
-            radius: R.tile,
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Eyebrow(label, maxLines: 1),
-              TextField(
-                controller: ctrl,
-                enabled: usable,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
-                style: T.heading,
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.only(top: 6),
-                  suffixText: 'mm',
-                  suffixStyle: T.small.copyWith(color: c.text3),
-                ),
+      child: Panel(
+        radius: R.tile,
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Eyebrow(label, maxLines: 1),
+            TextField(
+              controller: ctrl,
+              enabled: usable,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+              style: T.heading,
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.only(top: 6),
+                suffixText: 'mm',
+                suffixStyle: T.small.copyWith(color: c.text3),
               ),
-            ]),
-          ),
-        );
+            ),
+          ],
+        ),
+      ),
+    );
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 4),
-        child: SheetHeader(
-          eyebrow: 'Hoja',
-          title: 'El papel',
-          detail: 'Con la hoja y el 0,0 el robot no saca el marcador del papel y avisa si un texto no cabe. '
-              'Se pone acostada: el robot escribe a lo largo.',
-        ),
-      ),
-      const SizedBox(height: 12),
-      IgnorePointer(
-        ignoring: !usable,
-        child: Opacity(
-          opacity: usable ? 1 : .5,
-          child: Segmented<String>(
-            value: _choice,
-            items: {for (final k in [...Paper.presets.keys, _other, _none]) k: k},
-            onChanged: _pick,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4),
+          child: SheetHeader(
+            eyebrow: 'Hoja',
+            title: 'El papel',
+            detail:
+                'Con la hoja y el 0,0 el robot no saca el marcador del papel y avisa si un texto no cabe. '
+                'Se pone acostada: el robot escribe a lo largo.',
           ),
         ),
-      ),
-      if (_choice == _other) ...[
-        const SizedBox(height: 10),
-        Row(children: [field('A lo largo', _width), const SizedBox(width: 10), field('A lo ancho', _height)]),
-        const SizedBox(height: 10),
-        PillButton(
-          'Guardar hoja',
-          icon: Ic.ruler,
-          expand: true,
-          kind: PillKind.secondary,
-          onTap: usable && typed != null && typed != saved ? () => _send(typed) : null,
+        const SizedBox(height: 12),
+        IgnorePointer(
+          ignoring: !usable,
+          child: Opacity(
+            opacity: usable ? 1 : .5,
+            child: Segmented<String>(
+              value: _choice,
+              items: {
+                for (final k in [...Paper.presets.keys, _other, _none]) k: k,
+              },
+              onChanged: _pick,
+            ),
+          ),
         ),
-        if (typed == null) ...[
-          const SizedBox(height: 8),
-          Text('De ${Paper.minMm} a ${Paper.maxMm} mm por lado', style: T.small.copyWith(color: c.amber), textAlign: TextAlign.center),
+        if (_choice == _other) ...[
+          const SizedBox(height: 10),
+          Row(children: [field('A lo largo', _width), const SizedBox(width: 10), field('A lo ancho', _height)]),
+          const SizedBox(height: 10),
+          PillButton(
+            'Guardar hoja',
+            icon: Ic.ruler,
+            expand: true,
+            kind: PillKind.secondary,
+            onTap: usable && typed != null && typed != saved ? () => _send(typed) : null,
+          ),
+          if (typed == null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'De ${Paper.minMm} a ${Paper.maxMm} mm por lado',
+              style: T.small.copyWith(color: c.amber),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ],
       ],
-    ]);
+    );
   }
 }

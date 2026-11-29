@@ -24,7 +24,11 @@ import 'widgets/voice_bar.dart';
 /// Panel de manejo en horizontal, como un control remoto.
 class CarroPanel extends StatefulWidget {
   final SavedDevice device;
-  const CarroPanel({super.key, required this.device});
+
+  /// La voz del panel. Solo las pruebas la pasan (para decirle frases sin micrófono); si no, el panel crea la suya.
+  @visibleForTesting
+  final VoiceController? voice;
+  const CarroPanel({super.key, required this.device, this.voice});
 
   @override
   State<CarroPanel> createState() => _CarroPanelState();
@@ -61,7 +65,7 @@ class _CarroPanelState extends State<CarroPanel> with WidgetsBindingObserver {
 
   /// La voz del robot: «adelante», «gira a la derecha», «para»… (ver lib/voice/robot_voice.dart). El micrófono se
   /// prepara recién al tocarlo: abrir el panel no pide permisos.
-  final _voice = VoiceController(understand: (_, phrase) => parseRobotCommand(phrase));
+  late final VoiceController _voice = widget.voice ?? VoiceController(understand: (_, phrase) => parseRobotCommand(phrase));
 
   @override
   void didChangeDependencies() {
@@ -86,7 +90,17 @@ class _CarroPanelState extends State<CarroPanel> with WidgetsBindingObserver {
     SystemChrome.setPreferredOrientations([DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _keepAlive = Timer.periodic(CarPins.keepAlive, (_) => _repeat());
+    _voice.onOrder = _voiceTakesOver;
     Pantalla.encendida(true); // si la pantalla se apagara manejando, el carrito frenaría
+  }
+
+  /// Una orden de voz manda sobre el joystick y el acelerador: antes de enviarla se sueltan, en la app y en la placa.
+  /// Si no, el acelerador puesto (basta un toque en su barra para dejarlo en un 30 %) se seguía repitiendo cada
+  /// 200 ms: «para» detenía el robot un instante y volvía a andar, y después de un «adelante» seguía de largo.
+  void _voiceTakesOver() {
+    if (!mounted || (_jx == 0 && _jy == 0 && _throttle == 0)) return;
+    setState(_zeroControls);
+    _sendNeutral();
   }
 
   /// Si se corta la conexión, el acelerador y el joystick vuelven a cero: al reconectar, el carro
