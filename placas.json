@@ -48,41 +48,41 @@
       "name": "Auto Robot",
       "short": "El carrito",
       "icon": "car-profile",
-      "version": "carro-0.8",
+      "version": "carro-0.9",
       "notes": [
-        "Se maneja con la voz desde la app 0.9.12: «adelante», «atrás», «gira a la derecha», «para». Cada orden es un paso medido.",
-        "Los ojos se ven derechos con las pantallas de cabeza y sin letras (se cambia en Ajustes del robot). No salen tres ojos si un cable falla.",
-        "Arreglos: ya no se llena de «No entiendo» sin el cable USB, y de fábrica las ruedas vienen sin invertir.",
+        "Más fuerza: los motores empujan siempre con dos bobinas y pierden menos pasos. Va más derecho, gira justo y las letras salen mejor.",
+        "Más rápido al manejar y con la voz. Recto ajustable si una rueda avanza más que la otra (se calibra en la app 0.9.13).",
+        "El marcador espera a apoyarse antes de trazar, y se puede corregir si quedó al revés de lo que recuerda el robot.",
         "Se actualiza por Wi-Fi desde la app y conserva la clave, los pines y las medidas."
       ],
       "files": [
         {
           "name": "bootloader.bin",
-          "url": "firmware/carro-0.8/bootloader.bin",
+          "url": "firmware/carro-0.9/bootloader.bin",
           "address": 4096,
           "size": 18960,
           "md5": "81da22449acfb2451d39eaa91ecd2570"
         },
         {
           "name": "partitions.bin",
-          "url": "firmware/carro-0.8/partitions.bin",
+          "url": "firmware/carro-0.9/partitions.bin",
           "address": 32768,
           "size": 3072,
           "md5": "2ddc2d5f85b2c5288013adbe45d9cb7b"
         },
         {
           "name": "boot_app0.bin",
-          "url": "firmware/carro-0.8/boot_app0.bin",
+          "url": "firmware/carro-0.9/boot_app0.bin",
           "address": 57344,
           "size": 8192,
           "md5": "e6327541e2dc394ca2c3b3280ac0f39f"
         },
         {
           "name": "app.bin",
-          "url": "firmware/carro-0.8/app.bin",
+          "url": "firmware/carro-0.9/app.bin",
           "address": 65536,
-          "size": 1567296,
-          "md5": "a69e57e82d88e1db67cdce851c4298ad"
+          "size": 1570816,
+          "md5": "e98cd19f18edc923525dbaa3ed5c80de"
         }
       ]
     }

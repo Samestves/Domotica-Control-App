@@ -1,0 +1,11 @@
+{
+  "version": "Alpha 0.9.13",
+  "arm64": {
+    "url": "https://github.com/Samestves/Domotica-Control-App/releases/download/v0.9.13%2B33/Control-Domotica-Alpha-0.9.13-arm64.apk",
+    "size": 19390090
+  },
+  "armeabi": {
+    "url": "https://github.com/Samestves/Domotica-Control-App/releases/download/v0.9.13%2B33/Control-Domotica-Alpha-0.9.13-armeabi.apk",
+    "size": 16864338
+  }
+}

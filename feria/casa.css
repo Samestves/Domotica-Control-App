@@ -1,0 +1,149 @@
+/* La casa: la maqueta dibujada (queda fija arriba mientras se baja por los controles) y los controles de la app. */
+section { scroll-margin-top: 64px; }
+
+.try { padding-top: 28px; }
+.stage { position: sticky; top: 64px; z-index: 5; padding: 6px 0 14px; background: linear-gradient(var(--bg) 88%, transparent); }
+.house-card { border: 1px solid var(--line); background: var(--surface); border-radius: 24px; padding: 14px 14px 12px; display: grid; gap: 10px; transition: border-color .4s, background-color .4s; }
+.house-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px; }
+.house-top .status { transition: background-color .3s, color .3s; }
+.house-top .status.you { background: var(--surface2); color: var(--text); }
+.house-top .status.you::before { background: var(--text); }
+.house-top .status.alarm { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); animation: blinkbg 1s ease-in-out infinite; }
+.house-top .status.armed { background: color-mix(in srgb, var(--green) 12%, transparent); color: var(--green); }
+@keyframes blinkbg { 50% { opacity: .55; } }
+.house { display: grid; place-items: center; }
+.house svg { width: 100%; height: auto; max-height: min(290px, 34vh); overflow: visible; }
+.console { min-height: 40px; }
+.feed-ic { position: relative; flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: var(--text3); transition: background-color .25s, color .25s; }
+.feed-ic .ic { font-size: 17px; }
+.console.listening .feed-ic { background: var(--inverse); color: var(--on-inverse); }
+.console.listening .feed-ic::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid var(--inverse); animation: ripple 1.4s ease-out infinite; }
+.console .said { font: 400 16px/1.2 var(--font); color: var(--text); letter-spacing: .2px; white-space: normal; padding: 6px 0; }
+.console .said .caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--text); animation: caret 1s steps(1) infinite; }
+.say-head { padding: 4px 4px 0; }
+
+.house-card.alarm { border-color: color-mix(in srgb, var(--red) 70%, transparent); background: color-mix(in srgb, var(--red) 7%, var(--surface)); animation: alarmcard 1s ease-in-out infinite; }
+@keyframes alarmcard { 50% { border-color: color-mix(in srgb, var(--red) 25%, transparent); background: var(--surface); } }
+
+/* --- El dibujo --- */
+.h-line { fill: none; stroke: var(--text2); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; transition: stroke .4s; }
+.h-thin { fill: none; stroke: var(--line2); stroke-width: 1; }
+.h-floor { fill: var(--surface2); }
+.h-label { font: 700 7px/1 var(--font); letter-spacing: 1.3px; text-transform: uppercase; fill: var(--text3); }
+.h-furn { fill: var(--text3); opacity: .8; }
+.room-hit { fill: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.room-hit:hover { fill: var(--hover); }
+.house.alarm .h-line { stroke: var(--red); }
+
+.wash { fill: var(--glow); opacity: 0; transition: opacity .5s ease; }
+.cone { opacity: 0; transition: opacity .5s ease; }
+.bulb { fill: var(--surface2); stroke: var(--text3); stroke-width: 1; transition: fill .3s, stroke .3s; }
+.shade { fill: var(--text3); transition: fill .3s; }
+.lamp.on .bulb { fill: var(--glow); stroke: var(--glow); }
+.lamp.on .shade { fill: var(--text2); }
+.lamp.on .cone { opacity: 1; }
+.lit .wash { opacity: .07; }
+.lit2 .wash { opacity: .12; }
+
+.doorway { fill: var(--bg); stroke: var(--line2); stroke-width: 1; }
+.door-panel { fill: var(--surface2); stroke: var(--text3); stroke-width: 1; transform-box: fill-box; transform-origin: left center; transition: transform .8s var(--ease), fill .3s; }
+.door-knob { fill: var(--text2); transition: opacity .3s; }
+.door.open .door-panel { transform: scaleX(.22); fill: var(--text3); }
+.door.open .door-knob { opacity: 0; }
+.door .beam { fill: var(--glow); opacity: 0; transition: opacity .6s; }
+.door.open .beam { opacity: .18; }
+
+.window { fill: color-mix(in srgb, var(--eye) 24%, var(--surface2)); stroke: var(--text3); stroke-width: 1; }
+.mullion { stroke: var(--bg); stroke-width: 1.4; }
+.blind { transform-box: fill-box; transform-origin: center top; transition: transform 1s var(--ease); }
+.blind rect { fill: var(--text3); }
+.blind line { stroke: var(--bg); stroke-width: .9; }
+
+.gdoor { transform-box: fill-box; transform-origin: center top; transition: transform 1.3s var(--ease); }
+.gdoor rect { fill: var(--surface2); stroke: var(--text3); stroke-width: 1; }
+.gdoor line { stroke: var(--text3); stroke-width: .8; }
+.garage.open .gdoor { transform: scaleY(.1); }
+
+.siren-ic { fill: var(--text3); transition: fill .3s; }
+.rays line { stroke: var(--red); stroke-width: 1.6; stroke-linecap: round; opacity: 0; }
+.house.alarm .siren-ic { fill: var(--red); }
+.house.alarm .rays line { animation: ray .5s ease-in-out infinite alternate; }
+.house.alarm .redwash { animation: redwash 1s ease-in-out infinite; }
+.redwash { fill: var(--red); opacity: 0; pointer-events: none; }
+@keyframes ray { from { opacity: 0; } to { opacity: 1; } }
+@keyframes redwash { 50% { opacity: .14; } }
+.shield-ic { fill: var(--green); opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(.6); transition: opacity .3s, transform .4s var(--spring); }
+.house.armed .shield-ic { opacity: 1; transform: none; }
+
+/* Una señal que vuela del teléfono a la placa cuando se manda algo */
+.ping { fill: none; stroke: var(--text); stroke-width: 1.4; opacity: 0; transform-box: fill-box; transform-origin: center; }
+.ping.go { animation: ping .7s ease-out; }
+@keyframes ping { from { opacity: .9; transform: scale(.2); } to { opacity: 0; transform: scale(1.6); } }
+
+/* --- Los controles (como en la app) --- */
+.controls { display: grid; gap: 12px; padding-top: 4px; }
+.controls .phrases { margin-top: 0; }
+
+.scenes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.scene { all: unset; box-sizing: border-box; cursor: pointer; min-height: 100px; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; justify-content: space-between; gap: 12px; -webkit-tap-highlight-color: transparent; transition: background-color .25s, color .25s, border-color .25s, transform .12s; }
+.scene .ic { font-size: 26px; }
+.scene b { font-size: 15.5px; line-height: 1.15; letter-spacing: .3px; }
+.scene:active { transform: scale(.97); }
+.scene.flash { background: var(--inverse); color: var(--on-inverse); border-color: var(--inverse); }
+
+.row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.slot { display: grid; flex: none; }
+.row > .slot { font-size: 26px; color: var(--text2); }
+.row .t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.row b { font-size: 16px; letter-spacing: .3px; }
+.switch { all: unset; box-sizing: border-box; cursor: pointer; flex: none; width: 64px; height: 36px; border-radius: 999px; border: 1px solid var(--line2); background: var(--surface2); position: relative; -webkit-tap-highlight-color: transparent; transition: background-color .25s, border-color .25s; }
+.switch::after { content: ""; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: var(--text3); transition: transform .3s var(--spring), background-color .25s; }
+.switch[aria-checked="true"] { background: var(--inverse); border-color: var(--inverse); box-shadow: 0 0 18px color-mix(in srgb, var(--glow) 35%, transparent); }
+.switch[aria-checked="true"]::after { transform: translateX(28px); background: var(--on-inverse); }
+
+.security { display: grid; gap: 14px; padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); transition: border-color .3s, background-color .3s; }
+.security .top { display: flex; align-items: center; gap: 14px; }
+.security .top > .slot { font-size: 34px; color: var(--text2); transition: color .3s; }
+.security h3 { font-size: 24px; }
+.security .btns { display: grid; grid-template-columns: 1.6fr 1fr; gap: 10px; }
+.security.armed { border-color: color-mix(in srgb, var(--green) 60%, transparent); }
+.security.armed .top > .slot { color: var(--green); }
+.security.alarm { border-color: var(--red); background: color-mix(in srgb, var(--red) 9%, var(--surface)); }
+.security.alarm .top > .slot, .security.alarm h3 { color: var(--red); }
+
+.rooms-head { display: flex; justify-content: space-between; padding: 16px 4px 0; }
+.rooms-head .hint { color: var(--text3); letter-spacing: 1.6px; }
+.rooms { display: grid; gap: 10px; }
+.room { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.room > .ic { font-size: 26px; color: var(--text2); flex: none; }
+.room > b { flex: 1; min-width: 0; font-size: 17px; letter-spacing: .3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chips { display: flex; gap: 8px; flex: none; }
+.chip { all: unset; box-sizing: border-box; cursor: pointer; position: relative; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line2); background: var(--surface2); color: var(--text2); display: grid; place-items: center; -webkit-tap-highlight-color: transparent; transition: background-color .25s, color .25s, border-color .25s, box-shadow .3s, transform .12s; }
+.chip .ic { font-size: 21px; }
+.chip:active { transform: scale(.92); }
+.chip.on { background: var(--inverse); border-color: var(--inverse); color: var(--on-inverse); }
+.chip.light.on { box-shadow: 0 0 18px color-mix(in srgb, var(--inverse) 30%, transparent); }
+.chip .pct { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); padding: 1px 5px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line2); color: var(--text2); font: 700 9px/1.2 var(--font); letter-spacing: .3px; font-variant-numeric: tabular-nums; }
+.chip .ic { animation: iconpop .35s var(--spring); }
+@keyframes iconpop { from { transform: scale(.6); } to { transform: none; } }
+.replay { justify-self: center; margin-top: 6px; }
+
+.facts { display: grid; gap: 10px; margin-top: 12px; }
+.facts div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 14px; align-items: center; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); }
+.facts b { font: 700 30px/1 var(--font); letter-spacing: .2px; font-variant-numeric: tabular-nums; }
+.facts span { font-size: 13px; line-height: 1.35; color: var(--text2); }
+code { font: 600 .92em var(--mono); color: var(--text); }
+
+@media (max-width: 380px) {
+  .chip { width: 40px; height: 40px; }
+  .chips { gap: 6px; }
+  .room { gap: 10px; padding-left: 12px; }
+  .room > b { font-size: 16px; }
+  .scene { min-height: 92px; padding: 12px; }
+  .scene b { font-size: 14.5px; }
+}
+@media (min-width: 720px) {
+  .try { display: grid; grid-template-columns: 1.1fr 1fr; gap: 20px; align-items: start; }
+  .stage { top: 76px; background: none; }
+  .house svg { max-height: 360px; }
+}
