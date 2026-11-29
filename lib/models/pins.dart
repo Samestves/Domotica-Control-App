@@ -40,6 +40,10 @@ class CarPins {
   /// La cara, para verla en la app (CARA:1): lo que muestran los ojos, y el mensaje de la franja de arriba.
   static const face = 33, faceLabel = 34;
 
+  /// Desde carro-0.8. Letras en las pantallas de los ojos: 1 = con la franja de mensajes, 0 = solo los ojos.
+  /// La placa lo guarda (de fábrica, sin letras).
+  static const faceText = 35;
+
   /// Mientras el carro anda, la app repite la orden con esta frecuencia.
   /// Si la placa deja de recibirla por 1 s (Bluetooth cortado, app cerrada), frena sola.
   static const keepAlive = Duration(milliseconds: 200);

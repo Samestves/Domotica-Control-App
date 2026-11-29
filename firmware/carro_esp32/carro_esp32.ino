@@ -1,5 +1,5 @@
 /*
-  Auto Robot · programa para el ESP32 del robot que escribe · versión carro-0.7
+  Auto Robot · programa para el ESP32 del robot que escribe · versión carro-0.8
   -----------------------------------------------------------------------------
   Dos ruedas con motores paso a paso 28BYJ-48 (cada uno con su plaquita ULN2003), un marcador en el centro
   que sube y baja con un motor amarillo (TT) por un L298N, y una pantalla OLED para cada ojo. Se maneja desde
@@ -16,9 +16,11 @@
     V20  joystick «x,y», cada uno de -100 a 100 (y positivo = adelante, x positivo = derecha)
     V24  acelerador: 0..100 (hacia adelante, o hacia atrás con la reversa)
     V25  reversa: 1 / 0 (cambia el sentido del acelerador; el joystick no se ve afectado)
-    V27  invertir: tres 0/1 en orden rueda izquierda, rueda derecha, lápiz. Ej.: V27:010 invierte la derecha
+    V27  invertir: cuatro 0/1 en orden rueda izquierda, rueda derecha, lápiz y pantallas de los ojos (de cabeza).
+         Ej.: V27:0101 invierte la derecha y gira las pantallas. Con tres (como antes) las pantallas quedan igual.
     V28  lápiz: 1 = abajo (marca) · 0 = arriba. La placa lo dice cada vez que cambia
-    V29  trabajo: «3/5» = escribiendo, va en la letra 3 de 5 · «ir» = yendo a un punto · «0» = nada
+    V29  trabajo: «3/5» = escribiendo, va en la letra 3 de 5 · «ir» = yendo a un punto · «mover» = dando un
+         paso medido (MOVER o GIRAR) · «0» = nada
     V30  medidas «rueda,eje,letra,lapiz»: diámetro de las ruedas en mm, distancia entre ellas (de centro a
          centro) en mm, alto de las letras en mm y cuánto tarda el lápiz en subir o bajar en ms.
          Ej.: V30:65,120,30,1000. Se guardan en la placa.
@@ -26,6 +28,7 @@
     V32  la hoja: «ancho,alto» en mm (ej.: V32:279,216, una carta acostada) · «0,0» = sin hoja. Se guarda.
     V33  la cara, para verla en la app (de la placa a la app, solo a quien la pidió con CARA:1; ver cara.h)
     V34  el mensaje de la cara: «número,ms,TEXTO»
+    V35  letras en las pantallas de los ojos: 1 = con la franja de mensajes · 0 = solo los ojos. Se guarda.
 
   La hoja (desde carro-0.7). El robot sabe dónde está contando los pasos de cada rueda, sin sensores:
     CERO            el 0,0 es donde está el marcador ahora, mirando hacia +x. Se pone el robot en la esquina
@@ -33,6 +36,12 @@
     IR:150,80       va a ese punto (mm) con el marcador arriba y queda mirando hacia +x: el texto sale derecho.
                     Responde OK:IR 150,80, avisa V29:ir y al llegar dice OK:LLEGO.
     ALINEAR         gira en el lugar hasta mirar hacia +x.
+
+  Pasos medidos (desde carro-0.8; los usa la voz de la app: «adelante», «gira a la derecha»):
+    MOVER:100       avanza 100 mm (−100: retrocede) y se detiene solo. El marcador queda como esté: abajo,
+                    dibuja la línea. Con la hoja y el 0,0, no acepta un paso que saque al marcador del papel.
+    GIRAR:-90       gira 90° en el lugar (+ = a la izquierda, − = a la derecha), de −360 a 360.
+  Responden OK:MOVER 100 u OK:GIRAR -90, avisan V29:mover y al terminar dicen OK:LLEGO. PARAR los detiene.
   Con la hoja y el 0,0, el joystick y el acelerador no dejan que el marcador salga de la hoja (girar en el
   lugar sí: el marcador no se mueve) y ESCRIBIR revisa que el texto quepa antes de empezar. Si las ruedas
   patinan o alguien levanta el robot, se pierde la cuenta: hay que volver a poner el 0,0. TEST la borra.
@@ -88,7 +97,7 @@
   (ver ota.h). Mientras llega, el robot queda quieto y no acepta manejo ni escritura.
 
   Otros mensajes (por la app o el Monitor Serie a 115200; todos piden la clave menos PING):
-    SYNC                  la placa responde con su versión (VER:carro-0.7) y el estado actual
+    SYNC                  la placa responde con su versión (VER:carro-0.8) y el estado actual
     OTA:<tamaño>:<md5>    recibe una versión nueva por Wi-Fi (ver ota.h)
     TEST                  la rueda izquierda y después la derecha dan un cuarto de vuelta hacia ADELANTE, y el
                           lápiz baja y sube: OK:PRUEBA <qué se mueve> por cada parte y al final
@@ -102,6 +111,23 @@
   Los cambios se guardan en la placa. Los números se revisan (MOTOR:I:abc da ERR en vez de usar 0), los
   GPIO 1 y 3 (Monitor Serie), 6 a 11 (memoria) y 21, 22, 23 y 4 (las pantallas) no se aceptan, y una línea
   de más de 120 letras se descarta entera.
+
+  Cambios de carro-0.8 (respecto de carro-0.7):
+    - MOVER y GIRAR: un paso medido (avanzar o retroceder tantos mm, girar tantos grados) que termina solo. Así la
+      voz de la app puede moverlo sin que tenga que alcanzar a decir «para», y se dibujan líneas exactas.
+    - No se escucha a sí mismo por el cable. Sin el USB conectado, el RX del Monitor Serie (GPIO 3) quedaba al aire
+      y leía lo que la placa escribía en el TX: «-> ERR:...» volvía como una orden, la placa contestaba «no entiendo»
+      y así sin parar, con letras rotas, mandándolo todo también al teléfono (en la app salía «No entiendo -> ERR:no
+      %ntien...» y el manejo se trababa, porque la placa pasaba el tiempo enviando eso). Ahora el RX tiene su
+      resistencia hacia arriba, se ignoran las líneas que empiezan con «->» (su propio eco) y las que traen ruido,
+      y lo que llega mal por el cable se contesta solo por el cable.
+    - Las pantallas de los ojos pueden ir de cabeza (cuarto número de V27; de fábrica, de cabeza como las montó el
+      grupo): la imagen sale girada y los mensajes quedan abajo, en la parte amarilla.
+    - Los ojos sin letras (V35; de fábrica sin letras, como pidió el grupo): solo los ojos en las pantallas.
+    - No más «tres ojos»: si una pantalla falla un momento (un cable flojo), la otra sigue con su ojo y la que
+      falló se busca otra vez enseguida. Antes la que quedaba mostraba los dos ojos y la otra seguía con el suyo.
+    - De fábrica las dos ruedas giran sin invertir: con la derecha invertida, en el robot del grupo «adelante»
+      giraba en el lugar, «derecha» avanzaba e «izquierda» retrocedía. Se ajusta igual en la app (Probar).
 
   Cambios de carro-0.7 (respecto de carro-0.6):
     - Sabe dónde está en la hoja (V31) contando los pasos, con el 0,0 que se pone desde la app (CERO).
@@ -122,13 +148,14 @@
 
 #include <Arduino.h>
 #include <Preferences.h>
+#include <driver/gpio.h>
 #include <soc/gpio_struct.h>
 #include "ota.h"
 #include "cara.h"
 #include "escritura.h"
 
 // ============ CONFIGURACIÓN ============
-#define FW_VERSION  "carro-0.7"
+#define FW_VERSION  "carro-0.8"
 #define DEVICE_NAME "Carrito 4x4"              // la red y el Bluetooth de siempre: la app lo sigue encontrando
 #define USE_WIFI    1                          // 1 = crear también la red Wi-Fi propia del robot
 #if USE_WIFI
@@ -163,13 +190,13 @@ const int      BOOT_PIN = 0;
 
 enum : uint8_t { VPIN_JOY = 20, VPIN_THROTTLE = 24, VPIN_REVERSE = 25, VPIN_INVERT = 27,
                  VPIN_PEN = 28, VPIN_JOB = 29, VPIN_MEASURES = 30, VPIN_POSE = 31, VPIN_PAPER = 32,
-                 VPIN_FACE = 33, VPIN_FACE_LABEL = 34 };
+                 VPIN_FACE = 33, VPIN_FACE_LABEL = 34, VPIN_FACE_TEXT = 35 };
 
 // De dónde llegó una línea. Cada conexión entrega la clave por su cuenta (igual que la casa).
 enum Src : uint8_t { SRC_SERIAL, SRC_BLE, SRC_TCP, SRC_NONE };
 
 // Un trabajo que mueve las ruedas solo (ver TRABAJOS). Aquí arriba: el IDE declara las funciones al principio.
-enum Job : uint8_t { JOB_NONE, JOB_WRITE, JOB_GOTO };
+enum Job : uint8_t { JOB_NONE, JOB_WRITE, JOB_GOTO, JOB_MOVE };
 
 // ============ AJUSTES GUARDADOS ============
 struct Config {
@@ -184,7 +211,7 @@ const Config DEFAULTS = {
   CONFIG_VERSION,
   { {32, 33, 25, 26}, {19, 18, 17, 16} },
   {27, 14},
-  0b010,                    // los motores van en espejo: la rueda derecha gira al revés para ir adelante
+  0b000,                    // ninguna invertida: así anda el robot del grupo (Probar en la app lo confirma)
   65, 120, 30, 1000,
 };
 Config cfg;
@@ -246,16 +273,18 @@ void lockDriving() {
 volatile bool bleConnected = false;
 
 // Línea que se va juntando, una por origen (Serie, BLE, TCP).
-struct LineIn { String buf; bool tooLong = false; };
+// [noisy]: trajo bytes que no son texto (ruido en el cable): la línea se descarta entera, sin contestar.
+struct LineIn { String buf; bool tooLong = false; bool noisy = false; };
 LineIn lineIn[3];
 
-void clearLine(Src s) { lineIn[s].buf = ""; lineIn[s].tooLong = false; }
+void clearLine(Src s) { lineIn[s].buf = ""; lineIn[s].tooLong = false; lineIn[s].noisy = false; }
 
 void sendLine(const String& line);
 void sendQuiet(const String& line);
 void reply(Src src, const String& line);
 void watchFace(Src src, bool on);
 int parseList(const String& s, int* out, int maxN);
+bool parseIntStrict(String s, int& out);
 
 // ============ PINES ============
 // Mismas reglas que la app, y además los GPIO 1 y 3 (el cable USB del Monitor Serie).
@@ -284,6 +313,18 @@ void saveConfig() {
   prefs.putBytes("cfg", &cfg, sizeof(cfg));
   prefs.end();
 }
+
+// Cómo se ven los ojos: las pantallas de cabeza (cuarto número de V27) y con o sin letras (V35). Se guarda aparte
+// de cfg: así un robot que ya tenía sus ajustes guardados también toma los de fábrica (de cabeza y sin letras,
+// como lo pidió el grupo).
+void loadFaceLook() {
+  prefs.begin("carro", true);
+  caraUpsideDown(prefs.getBool("caraCabeza", true));
+  caraText(prefs.getBool("caraLetras", false));
+  prefs.end();
+}
+
+void reportFaceText() { sendLine("V" + String(VPIN_FACE_TEXT) + ":" + String(caraHasText() ? 1 : 0)); }
 
 // ¿Lo usa otra pieza? Devuelve su nombre, o "".
 String pinOwner(int gpio) {
@@ -649,15 +690,25 @@ void releaseAll() {
 // ============ TRABAJOS: ESCRIBIR O IR A UN PUNTO ============
 void releaseDriver() { driver = SRC_NONE; warnedSrc = 0; }
 
-// V29: la letra que escribe («3/5»), «ir» o «0».
+// V29: la letra que escribe («3/5»), «ir», «mover» o «0».
 String jobProgress() {
-  if (job == JOB_WRITE) return String(writeLetter) + "/" + String(writeTotal);
-  return job == JOB_GOTO ? String("ir") : String("0");
+  switch (job) {
+    case JOB_WRITE: return String(writeLetter) + "/" + String(writeTotal);
+    case JOB_GOTO: return "ir";
+    case JOB_MOVE: return "mover";
+    default: return "0";
+  }
 }
 void reportJob() { sendLine("V" + String(VPIN_JOB) + ":" + jobProgress()); }
 
 // Qué está haciendo, para los avisos: «el robot esta escribiendo».
-const char* jobText() { return job == JOB_WRITE ? "el robot esta escribiendo" : "el robot va hacia un punto"; }
+const char* jobText() {
+  switch (job) {
+    case JOB_WRITE: return "el robot esta escribiendo";
+    case JOB_GOTO: return "el robot va hacia un punto";
+    default: return "el robot se esta moviendo";
+  }
+}
 
 // Un trabajo nuevo: lo pide [src], que queda como conductor hasta que termina. false si no se puede empezar.
 bool canStartJob(Src src) {
@@ -705,6 +756,35 @@ void startGoto(Src src, double hx, double hy) {
   gotoLen += planIr(poseX, poseY, poseTh, hx, hy, gotoPlan + gotoLen);
   beginJob(src, JOB_GOTO);
   sendLine("OK:IR " + String(lround(hx)) + "," + String(lround(hy)));
+}
+
+// MOVER y GIRAR: un paso medido que termina solo, con el marcador como esté (abajo, dibuja la línea). Con la
+// hoja y el 0,0, un avance que sacaría al marcador del papel no se acepta (girar en el lugar siempre se puede).
+void startStep(Src src, const Paso& p, const String& ok) {
+  if (!canStartJob(src)) return;
+  if (p.tipo == PASO_AVANCE && fenceOn()) {
+    const double hx = poseX + p.valor * cos(poseTh), hy = poseY + p.valor * sin(poseTh);
+    if (hx < -.5 || hy < -.5 || hx > paperW + .5 || hy > paperH + .5) {
+      reply(src, "ERR:ese movimiento saca al robot de la hoja");
+      return;
+    }
+  }
+  abortTest("el robot se mueve");
+  gotoLen = gotoAt = 0;
+  gotoPlan[gotoLen++] = p;
+  beginJob(src, JOB_MOVE);
+  sendLine(ok);
+}
+
+void handleStep(Src src, const String& arg, bool turn) {   // MOVER:100 · GIRAR:-90
+  int v;
+  if (!parseIntStrict(arg, v) || v == 0 || abs(v) > (turn ? 360 : 2000)) {
+    reply(src, turn ? "ERR:usa GIRAR:grados, de -360 a 360 (+ = a la izquierda), por ejemplo GIRAR:-90"
+                    : "ERR:usa MOVER:mm, de -2000 a 2000 (+ = adelante), por ejemplo MOVER:100");
+    return;
+  }
+  const Paso p = turn ? Paso{PASO_GIRO, (float)(v * PI / 180)} : Paso{PASO_AVANCE, (float)v};
+  startStep(src, p, String(turn ? "OK:GIRAR " : "OK:MOVER ") + v);
 }
 
 void handleGoto(Src src, const String& arg) {   // 150,80
@@ -941,6 +1021,7 @@ void loopResetButton(uint32_t now) {
 String invertString() {
   String s;
   for (int i = 0; i < 3; i++) s += isInverted(i) ? '1' : '0';
+  s += caraIsUpsideDown() ? '1' : '0';   // las pantallas de los ojos
   return s;
 }
 
@@ -954,6 +1035,7 @@ void sync() {
   sendLine("V" + String(VPIN_THROTTLE) + ":" + String(throttle));
   sendLine("V" + String(VPIN_INVERT) + ":" + invertString());
   sendLine("V" + String(VPIN_MEASURES) + ":" + measuresString());
+  reportFaceText();
   reportPen();       // la app muestra el lápiz y la escritura porque la placa los dice
   reportJob();
   reportPaper();
@@ -1093,15 +1175,26 @@ void handlePenPins(const String& arg) {     // 27,14
   sendLine("OK:lapiz IN " + pinList(cfg.pen, 2));
 }
 
-void handleInvert(String v) {               // 010
+void handleInvert(String v) {               // 0101 (o 010, como antes: las pantallas quedan como están)
   v.trim();
   uint8_t mask = 0;
-  bool ok = v.length() == 3;
-  for (unsigned i = 0; ok && i < 3; i++) {
+  bool ok = v.length() == 3 || v.length() == 4;
+  for (unsigned i = 0; ok && i < v.length(); i++) {
     ok = v[i] == '0' || v[i] == '1';
     if (v[i] == '1') mask |= 1 << i;
   }
-  if (!ok) { sendLine("ERR:V27 necesita tres 0/1 (rueda izquierda, rueda derecha, lapiz), por ejemplo 010"); return; }
+  if (!ok) {
+    sendLine("ERR:V27 necesita cuatro 0/1 (rueda izquierda, rueda derecha, lapiz, pantallas), por ejemplo 0001");
+    return;
+  }
+  const bool turned = mask & 0b1000;
+  if (v.length() == 4 && turned != caraIsUpsideDown()) {   // las pantallas: no hace falta detener nada
+    caraUpsideDown(turned);
+    prefs.begin("carro", false);
+    prefs.putBool("caraCabeza", turned);
+    prefs.end();
+  }
+  mask &= 0b111;
   if (mask != cfg.invertMask) {   // solo se graba si cambió (cada escritura gasta la memoria de la placa)
     stopEverything("cambio el sentido de una rueda o del lapiz");
     cfg.invertMask = mask;
@@ -1194,13 +1287,17 @@ void handleOta(Src src, const String& arg) {
 // Órdenes que mueven algo: mientras llega una versión nueva no se aceptan.
 bool movesSomething(const String& up) {
   return up == "TEST" || up == "FABRICA" || up.startsWith("MOTOR:") || up.startsWith("LAPIZ:") ||
-         up.startsWith("ESCRIBIR:") || up.startsWith("IR:") || up == "ALINEAR" || up.startsWith("V" + String(VPIN_JOY) + ":") ||
+         up.startsWith("ESCRIBIR:") || up.startsWith("IR:") || up == "ALINEAR" || up.startsWith("MOVER:") ||
+         up.startsWith("GIRAR:") || up.startsWith("V" + String(VPIN_JOY) + ":") ||
          up.startsWith("V" + String(VPIN_THROTTLE) + ":") || up.startsWith("V" + String(VPIN_PEN) + ":");
 }
 
 void handleLine(Src src, String line) {
   line.trim();
   if (!line.length()) return;
+  // Su propio eco: todo lo que la placa escribe en el Monitor Serie empieza con «->». Si vuelve por el RX (sin el
+  // USB queda al aire), no es una orden: contestarle armaría un círculo sin fin.
+  if (src == SRC_SERIAL && line.startsWith("->")) return;
   String up = line;
   up.toUpperCase();
 
@@ -1217,6 +1314,8 @@ void handleLine(Src src, String line) {
   if (up.startsWith("ESCRIBIR:")) { startWriting(src, line.substring(9)); return; }
   if (up.startsWith("IR:")) { handleGoto(src, line.substring(3)); return; }
   if (up == "ALINEAR") { startGoto(src, poseX, poseY); return; }
+  if (up.startsWith("MOVER:")) { handleStep(src, line.substring(6), false); return; }
+  if (up.startsWith("GIRAR:")) { handleStep(src, line.substring(6), true); return; }
   if (up == "CERO") {
     if (busy()) { reply(src, String("ERR:") + jobText() + ": espera a que termine (o toca Parar)"); return; }
     setOrigin();
@@ -1237,18 +1336,19 @@ void handleLine(Src src, String line) {
 
   int colon = line.indexOf(':');
   int vpin;
-  if (up[0] != 'V' || colon < 2 || !parseIntStrict(line.substring(1, colon), vpin)) { sendLine("ERR:no entiendo " + line); return; }
+  // Lo que llega mal se le contesta solo a quien lo mandó: así el ruido del cable no llega a los teléfonos.
+  if (up[0] != 'V' || colon < 2 || !parseIntStrict(line.substring(1, colon), vpin)) { reply(src, "ERR:no entiendo " + line); return; }
   String v = line.substring(colon + 1);
   int n = 0;   // valor de los pines que llevan un solo número
-  bool single = vpin == VPIN_THROTTLE || vpin == VPIN_REVERSE || vpin == VPIN_PEN;
-  if (single && !parseIntStrict(v, n)) { sendLine("ERR:V" + String(vpin) + " necesita un numero"); return; }
+  bool single = vpin == VPIN_THROTTLE || vpin == VPIN_REVERSE || vpin == VPIN_PEN || vpin == VPIN_FACE_TEXT;
+  if (single && !parseIntStrict(v, n)) { reply(src, "ERR:V" + String(vpin) + " necesita un numero"); return; }
 
   switch (vpin) {
     case VPIN_JOY: {
       int comma = v.indexOf(',');
       int x, y;
       if (comma < 0 || !parseIntStrict(v.substring(0, comma), x) || !parseIntStrict(v.substring(comma + 1), y)) {
-        sendLine("ERR:V20 necesita x,y");
+        reply(src, "ERR:V20 necesita x,y");
         return;
       }
       bool stop = x == 0 && y == 0;
@@ -1282,7 +1382,16 @@ void handleLine(Src src, String line) {
     case VPIN_INVERT: handleInvert(v); return;
     case VPIN_MEASURES: handleMeasures(v); return;
     case VPIN_PAPER: handlePaper(v); return;
-    default: sendLine("ERR:V" + String(vpin) + " no existe en el robot"); return;
+    case VPIN_FACE_TEXT:
+      if ((n != 0) != caraHasText()) {     // solo se graba si cambió
+        caraText(n != 0);
+        prefs.begin("carro", false);
+        prefs.putBool("caraLetras", n != 0);
+        prefs.end();
+      }
+      reportFaceText();
+      return;
+    default: reply(src, "ERR:V" + String(vpin) + " no existe en el robot"); return;
   }
 }
 
@@ -1290,9 +1399,13 @@ void handleLine(Src src, String line) {
 // (antes se cortaba y se ejecutaba el pedazo).
 void feedChar(Src src, char k) {
   LineIn& in = lineIn[src];
+  const uint8_t b = (uint8_t)k;
   if (k == '\n' || k == '\r') {
+    if (in.noisy) { clearLine(src); return; }   // ruido del cable: ni se contesta (la respuesta volvería como más ruido)
     if (in.tooLong) { clearLine(src); reply(src, "ERR:linea demasiado larga (mas de 120 letras): se descarto"); return; }
     if (in.buf.length()) { String l = in.buf; in.buf = ""; handleLine(src, l); }
+  } else if ((b < 0x20 && k != '\t') || b == 0x7F || b >= 0xF5) {
+    in.noisy = true;                             // un control o un byte que no es UTF-8: no es algo que alguien escribió
   } else if (in.tooLong) {
     // se ignora hasta el fin de la línea
   } else if (in.buf.length() >= MAX_LINE) {
@@ -1537,10 +1650,14 @@ void setup() {
   setupAll();            // ruedas quietas y lápiz detenido lo antes posible
   loadPen();
   loadPaper();
+  loadFaceLook();        // antes de prender las pantallas: el logo ya sale derecho
   if (!pinInUse(BOOT_PIN)) pinMode(BOOT_PIN, INPUT_PULLUP);   // botón BOOT: 5 s presionado borra la clave
   loadKey();
 
   Serial.begin(115200);
+  // Sin el cable USB, el RX (GPIO 3) queda al aire y lee ruido (o el propio TX): con la resistencia interna hacia
+  // arriba queda quieto. No cambia nada con el cable puesto.
+  gpio_pullup_en(GPIO_NUM_3);
   delay(200);
   Serial.println("\n== Auto Robot (" FW_VERSION ") ==");
   caraBegin();           // antes que el Bluetooth: el logo aparece enseguida

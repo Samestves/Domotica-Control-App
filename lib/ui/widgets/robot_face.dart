@@ -229,12 +229,13 @@ class FaceEngine {
   }
 
   /// Las dos pantallas como las ve quien mira al robot: [0] la de la izquierda (el ojo derecho del robot).
-  void drawScreens(List<FaceFrame> screens) {
+  /// Sin [band] (el robot sin letras, V35:0), solo los ojos.
+  void drawScreens(List<FaceFrame> screens, {bool band = true}) {
     for (var i = 0; i < 2; i++) {
       final fb = screens[i]..clear();
       final side = i == 0 ? -1 : 1;
       drawEye(fb, side);
-      drawBand(fb, icons: side < 0, bars: side > 0);
+      if (band) drawBand(fb, icons: side < 0, bars: side > 0);
     }
   }
 }
@@ -265,12 +266,15 @@ class _RobotFaceState extends State<RobotFace> with SingleTickerProviderStateMix
 
   Session get _s => widget.session;
 
+  /// Como en el robot: sin letras (V35:0, de fábrica desde carro-0.8) se ven solo los ojos.
+  bool get _band => _s.values[CarPins.faceText] != '0';
+
   @override
   void initState() {
     super.initState();
     _s.addListener(_onSession);
     _onSession();
-    _engine.drawScreens(_screens);
+    _engine.drawScreens(_screens, band: _band);
     _ticker.start();
   }
 
@@ -303,7 +307,7 @@ class _RobotFaceState extends State<RobotFace> with SingleTickerProviderStateMix
     _sinceDraw += dt;
     if (_sinceDraw < 33) return;
     _sinceDraw = 0;
-    _engine.drawScreens(_screens);
+    _engine.drawScreens(_screens, band: _band);
     _frame.value++;
   }
 

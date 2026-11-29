@@ -7,9 +7,11 @@ import 'package:control_domotica/models/robot.dart';
 import 'package:control_domotica/state/app_state.dart';
 import 'package:control_domotica/ui/carro_panel.dart';
 import 'package:control_domotica/ui/widgets/drive_controls.dart';
+import 'package:control_domotica/ui/widgets/kit.dart';
 import 'package:control_domotica/ui/widgets/robot_paper.dart';
 import 'package:control_domotica/ui/widgets/robot_tiles.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -103,6 +105,31 @@ void main() {
       await close(t, s);
     });
 
+    testWidgets('en teléfonos angostos las tarjetas no cortan su nombre («REVE…», «VELO…»)', (t) async {
+      for (final size in const [Size(640, 360), Size(720, 340), Size(780, 360)]) {
+        final (s, _) = await open(t, size: size);
+        final cut = <String>[];
+        for (final e in find.descendant(of: find.byType(BentoTile), matching: find.byType(RichText)).evaluate()) {
+          final p = e.renderObject! as RenderParagraph;
+          if (p.didExceedMaxLines) cut.add(p.text.toPlainText());
+        }
+        expect(cut, isEmpty, reason: 'en $size se cortan: $cut');
+        expect(t.takeException(), isNull);
+        await close(t, s);
+      }
+    });
+
+    testWidgets('el eco del cable de una placa vieja no sale como aviso; un error de verdad sí', (t) async {
+      final (s, _) = await open(t);
+      s.log.insert(0, LogLine(true, 'ERR:no entiendo -> ERR:no %ntien�'));
+      expect(recentNotice(s), isNull, reason: 'es la placa contestándose a sí misma por el cable');
+      s.log.insert(0, LogLine(true, 'ERR:no entiendo -> ERR:no entiendo HOLA'));
+      expect(recentNotice(s), isNull);
+      s.log.insert(0, LogLine(true, 'ERR:otro telefono esta manejando'));
+      expect(recentNotice(s), 'Otro telefono esta manejando');
+      await close(t, s);
+    });
+
     testWidgets('reversa y velocidad lenta: el joystick vale un tercio para ubicar el robot', (t) async {
       final (s, robot) = await open(t);
       await t.tap(find.bySemanticsLabel('Reversa: No'));
@@ -125,6 +152,25 @@ void main() {
       expect(ys.reduce((a, b) => a > b ? a : b), inInclusiveRange(30, 35), reason: 'a fondo es 35 en vez de 100');
       await gesture.up();
       await settle(t);
+      await close(t, s);
+    });
+
+    testWidgets('la voz va en Manejar: el micrófono en el título y lo que pasa en el estado', (t) async {
+      final (s, _) = await open(t);
+      expect(find.bySemanticsLabel('Hablarle al robot'), findsOneWidget);
+      expect(find.text('O dile «adelante», «gira a la derecha» o «para»'), findsOneWidget);
+      await t.tap(find.bySemanticsLabel('Hablarle al robot'));
+      // Cada llamada al teléfono (la voz, el micrófono) contesta con el reloj de verdad: varias vueltas.
+      for (var i = 0; i < 6; i++) {
+        await settle(t, 50);
+      }
+      // En la prueba no hay reconocedor de voz ni voz para hablar: la tarjeta explica que no pudo (no se queda callada).
+      expect(find.textContaining('reconocimiento de voz'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(seconds: 1)); // el aviso se va solo
+      }
+      expect(find.text('Quieto'), findsOneWidget);
       await close(t, s);
     });
 
@@ -335,6 +381,35 @@ void main() {
       expect(find.text('Rueda izquierda'), findsOneWidget);
       expect(find.text('Rueda derecha'), findsOneWidget);
       expect(find.text('Lápiz'), findsWidgets);
+
+      // Las pantallas de los ojos (carro-0.8): de fábrica de cabeza; un toque las pone derechas.
+      expect(find.text('Pantallas'), findsOneWidget);
+      expect(find.text('DE CABEZA'), findsOneWidget);
+      final screensToggle = find.descendant(
+        of: find.ancestor(of: find.text('Pantallas'), matching: find.byType(Panel)).first,
+        matching: find.byType(Toggle),
+      );
+      expect(screensToggle, findsOneWidget);
+      await t.ensureVisible(screensToggle);
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(screensToggle);
+      await settle(t);
+      expect(robot.sent, contains('V${CarPins.invert}:0000'));
+      expect(find.text('DE CABEZA'), findsNothing);
+
+      // Las letras en los ojos (carro-0.8): de fábrica ocultas; un toque las muestra.
+      expect(find.text('Letras en los ojos'), findsOneWidget);
+      expect(find.text('OCULTAS'), findsOneWidget);
+      final textToggle = find.descendant(
+        of: find.ancestor(of: find.text('Letras en los ojos'), matching: find.byType(Panel)).first,
+        matching: find.byType(Toggle),
+      );
+      await t.ensureVisible(textToggle);
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(textToggle);
+      await settle(t);
+      expect(robot.sent, contains('V${CarPins.faceText}:1'));
+      expect(find.text('VISIBLES'), findsOneWidget);
 
       final letter = find.widgetWithText(TextField, '30');
       await t.enterText(letter, '45');

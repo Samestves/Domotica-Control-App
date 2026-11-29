@@ -1,7 +1,18 @@
 import '../models/controls.dart';
+import '../state/app_state.dart';
+import 'voice_run.dart';
 
-/// Lo que la app debe enviar a la placa por una frase, y lo que la placa debe responder para confirmarlo.
-class VoiceCommand {
+/// Una orden de voz ya entendida, para cualquier placa: qué decir cuando la placa la confirma y cómo hacerla.
+abstract class VoiceOrder {
+  /// Frase para mostrar y decir en voz alta cuando la placa lo confirma.
+  String get done;
+
+  /// La manda y espera que la placa la confirme: null si lo hizo, o el problema para mostrar.
+  Future<String?> run(Session s);
+}
+
+/// Lo que la app debe enviar a la casa por una frase, y lo que la placa debe responder para confirmarlo.
+class VoiceCommand implements VoiceOrder {
   /// Mensajes a enviar, en orden: pin virtual → valor.
   final Map<int, int> sends;
 
@@ -9,16 +20,20 @@ class VoiceCommand {
   final Map<int, int> expects;
 
   /// Frase para mostrar y decir en voz alta cuando la placa lo confirma, por ejemplo «Puerta principal abierta».
+  @override
   final String done;
 
   const VoiceCommand({required this.sends, required this.expects, required this.done});
+
+  @override
+  Future<String?> run(Session s) => runVoiceCommand(s, this);
 }
 
 /// Resultado de interpretar una frase: una orden, o el motivo por el que no se entendió.
-class VoiceParse {
-  final VoiceCommand? command;
+class VoiceParse<T extends VoiceOrder> {
+  final T? command;
   final String? problem;
-  const VoiceParse.ok(VoiceCommand this.command) : problem = null;
+  const VoiceParse.ok(T this.command) : problem = null;
   const VoiceParse.fail(String this.problem) : command = null;
 }
 
@@ -31,7 +46,7 @@ class VoiceParse {
 /// Si alguna parte no se entiende, no se envía nada.
 ///
 /// [isEnabled] dice si un control está conectado en la maqueta; los que no, se avisan o se saltan.
-VoiceParse parseCasaCommand(String heard, {bool Function(ControlSpec)? isEnabled}) {
+VoiceParse<VoiceCommand> parseCasaCommand(String heard, {bool Function(ControlSpec)? isEnabled}) {
   final enabled = isEnabled ?? (_) => true;
   final text = normalize(heard);
   if (text.isEmpty) return const VoiceParse.fail('No escuché nada.');
@@ -267,7 +282,7 @@ void _fillFromNeighbors(List<_Clause> clauses) {
   }
 }
 
-VoiceParse _build(_Clause c, bool Function(ControlSpec) enabled) {
+VoiceParse<VoiceCommand> _build(_Clause c, bool Function(ControlSpec) enabled) {
   switch (c.special) {
     case _Special.arm:
       return _ok({CasaPins.armed: 1}, 'Seguridad armada');
@@ -337,9 +352,9 @@ VoiceParse _build(_Clause c, bool Function(ControlSpec) enabled) {
 }
 
 /// La placa responde cada pin con el mismo valor que recibió.
-VoiceParse _ok(Map<int, int> sends, String done) => VoiceParse.ok(VoiceCommand(sends: sends, expects: Map.of(sends), done: done));
+VoiceParse<VoiceCommand> _ok(Map<int, int> sends, String done) => VoiceParse.ok(VoiceCommand(sends: sends, expects: Map.of(sends), done: done));
 
-VoiceParse _allLights(bool on, bool Function(ControlSpec) enabled) {
+VoiceParse<VoiceCommand> _allLights(bool on, bool Function(ControlSpec) enabled) {
   final v = on ? 1 : 0;
   final lights = casaControls.where((x) => x.kind == ControlKind.light && enabled(x));
   if (lights.isEmpty) return const VoiceParse.fail('No hay luces conectadas.');
@@ -351,7 +366,7 @@ VoiceParse _allLights(bool on, bool Function(ControlSpec) enabled) {
 }
 
 /// «Buenas noches», «me voy»: cierra puertas y persianas, apaga las luces y arma la seguridad (al final).
-VoiceParse _night(bool Function(ControlSpec) enabled) {
+VoiceParse<VoiceCommand> _night(bool Function(ControlSpec) enabled) {
   final closable = casaControls.where((x) => x.kind != ControlKind.light && enabled(x));
   final lights = casaControls.where((x) => x.kind == ControlKind.light && enabled(x));
   return VoiceParse.ok(VoiceCommand(

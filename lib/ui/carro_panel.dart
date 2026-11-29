@@ -9,6 +9,8 @@ import '../main.dart';
 import '../models/controls.dart';
 import '../models/device.dart';
 import '../state/app_state.dart';
+import '../voice/robot_voice.dart';
+import '../voice/voice_controller.dart';
 import 'theme.dart';
 import 'widgets/carro_ajustes.dart';
 import 'widgets/clave.dart';
@@ -17,6 +19,7 @@ import 'widgets/kit.dart';
 import 'widgets/robot_paper.dart';
 import 'widgets/robot_tiles.dart';
 import 'widgets/status.dart';
+import 'widgets/voice_bar.dart';
 
 /// Panel de manejo en horizontal, como un control remoto.
 class CarroPanel extends StatefulWidget {
@@ -55,6 +58,10 @@ class _CarroPanelState extends State<CarroPanel> with WidgetsBindingObserver {
 
   /// El texto que se está escribiendo en el modo escribir: la hoja muestra dónde caería.
   final _draft = ValueNotifier<String>('');
+
+  /// La voz del robot: «adelante», «gira a la derecha», «para»… (ver lib/voice/robot_voice.dart). El micrófono se
+  /// prepara recién al tocarlo: abrir el panel no pide permisos.
+  final _voice = VoiceController(understand: (_, phrase) => parseRobotCommand(phrase));
 
   @override
   void didChangeDependencies() {
@@ -152,6 +159,7 @@ class _CarroPanelState extends State<CarroPanel> with WidgetsBindingObserver {
     _session?.telemetry.removeListener(_onTelemetry);
     _trail.dispose();
     _draft.dispose();
+    _voice.dispose();
     // Al salir: detener el carro (justo después, para no redibujar mientras se cierra la pantalla)
     // y volver a la orientación normal.
     final s = _session;
@@ -281,8 +289,25 @@ class _CarroPanelState extends State<CarroPanel> with WidgetsBindingObserver {
     final p = writingProgress(s);
     if (p != null) return 'Escribiendo · letra ${p.$1} de ${p.$2}';
     if (robotGoing(s)) return 'Yendo al punto de la hoja';
+    if (robotStepping(s)) return 'Moviéndose';
     final motion = motionText(_jx, _jy, _throttle, reverse: s.values[CarPins.reverse] == '1');
     return _slow && motion != 'Quieto' ? '$motion · lento' : motion;
+  }
+
+  /// Lo que dice la voz mientras se usa: escuchando (con lo que va entendiendo), la respuesta o por qué no se
+  /// entendió. null cuando el micrófono está quieto: la tarjeta muestra qué hace el robot.
+  (String, Color)? _voiceStatus(Palette c) {
+    final v = _voice;
+    final heard = v.heard.isEmpty ? '' : ' «${v.heard}»';
+    return switch (v.status) {
+      VoiceStatus.idle => null,
+      VoiceStatus.starting => ('Abriendo el micrófono…', c.text2),
+      VoiceStatus.listening => ('Escuchando…$heard', c.red),
+      VoiceStatus.working => (v.message.isEmpty ? 'Enviando…' : v.message, c.text),
+      VoiceStatus.done => (v.message, c.green),
+      VoiceStatus.unclear => (v.message, c.amber),
+      VoiceStatus.failed => (v.message, c.red),
+    };
   }
 
   void _setMode(RobotMode m) {
@@ -364,11 +389,34 @@ class _CarroPanelState extends State<CarroPanel> with WidgetsBindingObserver {
     final faceH = ((centerW - 38) / 4 + 46).clamp(96.0, 150.0);
     final paper = PaperTile(session: s, trail: _trail, onOpenSettings: () => showCarroAjustes(context, s));
     final pen = PenTile(session: s);
-    final stopValue = writingProgress(s) != null ? 'Escritura' : (robotGoing(s) ? 'Camino' : 'Todo');
+    final stopValue = writingProgress(s) != null ? 'Escritura' : (robotGoing(s) || robotStepping(s) ? 'Camino' : 'Todo');
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(
         width: joyW,
-        child: DriveTile(session: s, status: _robotStatus(s), joystick: (size) => _joystick(s, size, enabled: on && !busy)),
+        // Manejar con el joystick o con la voz: el micrófono va en el título y lo que entiende, en el estado.
+        child: ListenableBuilder(
+          listenable: _voice,
+          builder: (context, _) {
+            final voice = _voiceStatus(c);
+            return DriveTile(
+              session: s,
+              status: voice?.$1 ?? _robotStatus(s),
+              statusColor: voice?.$2,
+              hint: voice == null && on && !busy ? 'O dile «adelante», «gira a la derecha» o «para»' : null,
+              action: MicButton(
+                size: 40,
+                label: 'Hablarle al robot',
+                listening: _voice.listening,
+                enabled: (on || _voice.listening) && _voice.status != VoiceStatus.working,
+                onTap: () {
+                  HapticFeedback.mediumImpact();
+                  _voice.toggle(s);
+                },
+              ),
+              joystick: (size) => _joystick(s, size, enabled: on && !busy),
+            );
+          },
+        ),
       ),
       const SizedBox(width: gap),
       Expanded(
@@ -442,7 +490,7 @@ class _CarroPanelState extends State<CarroPanel> with WidgetsBindingObserver {
     final on = s.connected;
     const gap = 10.0;
     final railW = roomy ? (box.maxWidth * .34).clamp(220.0, 320.0) : 0.0;
-    final stopValue = writingProgress(s) != null ? 'Escritura' : (robotGoing(s) ? 'Camino' : 'Todo');
+    final stopValue = writingProgress(s) != null ? 'Escritura' : (robotGoing(s) || robotStepping(s) ? 'Camino' : 'Todo');
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
         child: WriteTile(session: s, draft: _draft, onOpenSettings: () => showCarroAjustes(context, s), onStop: () => _stopAll(s)),

@@ -18,10 +18,11 @@
       "name": "Auto Robot",
       "short": "El carrito",
       "icon": "car-profile",
-      "version": "carro-0.7",
+      "version": "carro-0.8",
       "notes": [
-        "Sabe dónde está en la hoja (con el 0,0 de la app 0.9.11): no sale del papel y avisa si un texto no cabe.",
-        "Va a un punto de la hoja y queda derecho para escribir, y la app ve su cara en vivo.",
+        "Se maneja con la voz desde la app 0.9.12: «adelante», «atrás», «gira a la derecha», «para». Cada orden es un paso medido.",
+        "Los ojos se ven derechos con las pantallas de cabeza y sin letras (se cambia en Ajustes del robot). No salen tres ojos si un cable falla.",
+        "Arreglos: ya no se llena de «No entiendo» sin el cable USB, y de fábrica las ruedas vienen sin invertir.",
         "Se actualiza por Wi-Fi desde la app y conserva la clave, los pines y las medidas."
       ]
     }

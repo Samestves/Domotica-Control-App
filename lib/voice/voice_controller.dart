@@ -9,7 +9,6 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../models/controls.dart';
 import '../state/app_state.dart';
 import 'voice_commands.dart';
-import 'voice_run.dart';
 
 enum VoiceStatus {
   idle,
@@ -32,8 +31,16 @@ enum VoiceStatus {
 }
 
 /// Escucha una frase con el reconocimiento de voz del teléfono (el mismo de Google),
-/// la convierte en una orden para la casa, espera la confirmación de la placa y la dice en voz alta.
+/// la convierte en una orden para la placa, espera su confirmación y la dice en voz alta.
+/// Qué frases entiende lo decide [understand]: las de la casa si no se dice otra cosa.
 class VoiceController extends ChangeNotifier {
+  /// Convierte una frase en una orden para la placa de [Session] (o dice por qué no se entendió).
+  final VoiceParse Function(Session s, String phrase) understand;
+
+  VoiceController({VoiceParse Function(Session s, String phrase)? understand}) : understand = understand ?? _casa;
+
+  static VoiceParse _casa(Session s, String phrase) => parseCasaCommand(phrase, isEnabled: (c) => c.isEnabledOn(s.device));
+
   /// El reconocedor es uno solo para toda la app (el plugin siempre devuelve el mismo).
   /// Por eso cada pantalla le conecta sus avisos al abrir y se los quita al cerrar.
   final _stt = SpeechToText();
@@ -172,7 +179,11 @@ class VoiceController extends ChangeNotifier {
       ..reset()
       ..start();
     await _initTts();
-    await _tts.stop(); // que el micrófono no escuche a la propia app
+    // Que el micrófono no escuche a la propia app. Sin voz para hablar (hay teléfonos sin ella) el micrófono
+    // igual tiene que abrirse: antes este paso fallaba y la orden nunca llegaba a escucharse.
+    try {
+      await _tts.stop();
+    } catch (_) {}
     if (!await _init()) {
       _show(VoiceStatus.failed, _initProblem);
       return;
@@ -278,7 +289,7 @@ class VoiceController extends ChangeNotifier {
     if (s == null || text.isEmpty) return;
     final words = text.toLowerCase().split(RegExp(r'\s+'));
     if (_dangling.contains(words.last)) return;
-    if (parseCasaCommand(text, isEnabled: (c) => c.isEnabledOn(s.device)).command == null) return;
+    if (understand(s, text).command == null) return;
     _stable = Timer(_stableFor, () {
       if (turn != _turn || heard.trim() != text || _handled || !listening) return;
       _mark('frase completa: no espero el silencio');
@@ -361,7 +372,7 @@ class VoiceController extends ChangeNotifier {
   /// Interpreta una frase y la ejecuta. Público para poder escribir la orden en vez de decirla.
   Future<void> handle(Session s, String phrase) async {
     heard = phrase;
-    final parsed = parseCasaCommand(phrase, isEnabled: (c) => c.isEnabledOn(s.device));
+    final parsed = understand(s, phrase);
     final cmd = parsed.command;
     if (cmd == null) {
       _show(VoiceStatus.unclear, parsed.problem!);
@@ -372,7 +383,7 @@ class VoiceController extends ChangeNotifier {
     message = cmd.done;
     notifyListeners();
     _mark('orden enviada');
-    final problem = await runVoiceCommand(s, cmd);
+    final problem = await cmd.run(s);
     _mark(problem == null ? 'la placa confirmó' : 'sin confirmar: $problem');
     if (_disposed || turn != _turn) return; // se salió de la pantalla o empezó otra orden: no hablar encima
     problem == null ? _show(VoiceStatus.done, cmd.done) : _show(VoiceStatus.failed, problem);

@@ -111,6 +111,16 @@ void main() {
       engine.drawScreens(screens);
       expect(lit(screens[0], to: 16), lessThan(withLabel), reason: 'sin el mensaje queda solo el ícono de conexión');
     });
+
+    test('sin letras (V35:0) la franja queda negra y los ojos siguen', () {
+      final engine = FaceEngine();
+      final screens = [FaceFrame(), FaceFrame()];
+      engine.setLabel(const FaceLabel(1, 1000, 'HOLA'));
+      engine.update(10);
+      engine.drawScreens(screens, band: false);
+      expect(lit(screens[0], to: 16) + lit(screens[1], to: 16), 0, reason: 'ni el mensaje ni los íconos');
+      expect(lit(screens[0], from: 16), greaterThan(1000), reason: 'el ojo sigue');
+    });
   });
 
   test('la posición y la cara no llenan los mensajes ni redibujan toda la app', () async {

@@ -221,6 +221,23 @@ Arriba del panel se elige **Manejar** (joystick, acelerador, reversa, velocidad 
 5. **Escribir** muestra en la hoja dónde caerá el texto: verde si cabe, rojo si no. Si no cabe, no deja empezar (las letras se
    achican con un toque: 2, 3, 4 o 5 cm).
 
+**Con la voz** (`carro-0.8`, app 0.9.12): en **Manejar**, el micrófono va al lado del título. Cada orden es un paso
+medido que termina solo, porque entre hablar y que el robot lo reciba pasa un segundo o dos (con «avanza hasta que diga para»
+se iría del papel):
+
+| Se dice | El robot |
+|---|---|
+| «adelante», «avanza», «sigue derecho» | avanza 10 cm (o lo que se diga: «adelante 20», «medio metro», «un poco») |
+| «atrás», «retrocede» | retrocede 10 cm (o lo que se diga) |
+| «gira a la derecha» / «a la izquierda» | gira 90° en el lugar («gira 45 grados a la izquierda», «media vuelta») |
+| «para», «alto», «detente» | se detiene |
+| «baja el lápiz» / «sube el lápiz» | el marcador baja o sube (con el lápiz abajo, «adelante 10» dibuja la raya) |
+| «escribe hola» | escribe HOLA |
+
+Varias en una frase se hacen una tras otra: «baja el lápiz, avanza 10, gira a la izquierda y avanza 10» dibuja una L. La
+cerca de la hoja sigue valiendo: un paso que saca al marcador del papel no se hace y la app lo dice. El reconocimiento es el
+de Google: necesita internet o el paquete de voz en español descargado.
+
 Si las ruedas patinan o alguien levanta el robot, se pierde la cuenta: hay que poner el 0,0 otra vez. La prueba de las ruedas
 (Probar) también lo borra, porque giran en el aire. Con **Velocidad lenta** el joystick vale un tercio: sirve para ubicarlo.
 
@@ -281,6 +298,19 @@ Al encender dibuja el logo de Control Domótica.
 Es opcional: **sin pantalla el carrito funciona igual**, y si se conecta después la encuentra sola en 3 segundos. Por eso
 los GPIO 21 y 22 quedan reservados: si el sensor estaba en el 21, muévanlo con `SENSOR:15,34` (el Monitor Serie lo avisa).
 Una de 1,3" (chip SH1106) también sirve cambiando `OLED_SH1106` a 1 en `cara.h`.
+
+**El robot que escribe lleva dos pantallas, una por ojo.** La segunda va a **SDA → GPIO 23 · SCL → GPIO 4** (VCC 3V3 y
+GND igual). Si solo responde una, esa muestra los dos ojos.
+
+- **Ojos al revés** (pantallas montadas de cabeza): desde `carro-0.8` se giran en la app, **Ajustes del robot →
+  Pantallas** («De cabeza»). Ya vienen así de fábrica, como las montó el grupo.
+- **Sin letras**: desde `carro-0.8` las pantallas muestran solo los ojos (de fábrica). Si quieren ver la conexión y
+  los mensajes («ESCRIBIENDO 1/3»), **Ajustes del robot → Letras en los ojos**; con las pantallas de cabeza salen
+  abajo, en la franja amarilla.
+- **Tres ojos de repente**: una pantalla dejó de responder un momento (un cable flojo). Hasta `carro-0.7` la otra
+  pasaba a mostrar los dos ojos y la que falló se quedaba congelada con el suyo. Desde `carro-0.8` cada una sigue con
+  su ojo y la que falló vuelve en menos de un segundo. Igual conviene **fijar los cables** de las pantallas (cinta o
+  silicón), sobre todo los que se mueven al agarrar la cabeza.
 
 Para cargarlo de nuevo, lo más fácil es la [página de instalación](#cargar-un-programa-nuevo-en-el-esp32) (botón **Auto Robot**).
 Esta placa **no entra sola en modo carga**: mantén presionado **BOOT** cuando la página lo pida (o mientras dice «Connecting…»).

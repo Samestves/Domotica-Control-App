@@ -30,8 +30,11 @@ bool isRobot(Session s) => s.values.containsKey(CarPins.pen);
 /// Va hacia un punto de la hoja (IR o ALINEAR, desde carro-0.7).
 bool robotGoing(Session s) => s.values[CarPins.writing] == 'ir';
 
-/// Está haciendo algo solo (escribir o ir a un punto): el joystick y el lápiz esperan.
-bool robotBusy(Session s) => writingProgress(s) != null || robotGoing(s);
+/// Da un paso medido (MOVER o GIRAR, desde carro-0.8; los usa la voz).
+bool robotStepping(Session s) => s.values[CarPins.writing] == 'mover';
+
+/// Está haciendo algo solo (escribir, ir a un punto o un paso): el joystick y el lápiz esperan.
+bool robotBusy(Session s) => writingProgress(s) != null || robotGoing(s) || robotStepping(s);
 
 /// Desde carro-0.7 el robot sabe dónde está en la hoja (dice su hoja al conectarse, aunque no tenga una).
 bool robotKnowsPaper(Session s) => s.values.containsKey(CarPins.paper);
@@ -76,13 +79,17 @@ String? recentNotice(Session s, {Duration within = const Duration(seconds: 6)}) 
   for (final l in s.log) {
     if (DateTime.now().difference(l.at) > within) return null;
     // Lo del saludo con la clave (una placa vieja responde «ERR:no entiendo AUTH») no le sirve al conductor.
-    if (l.incoming && l.text.startsWith('ERR:') && l.text.length > 4 && !l.text.contains('AUTH')) {
+    // Tampoco el eco del cable de una placa vieja (antes de carro-0.8): «ERR:no entiendo -> ERR:no %ntien…» es la
+    // placa contestándose a sí misma, con letras rotas. No es algo que el conductor hizo mal.
+    if (l.incoming && l.text.startsWith('ERR:') && l.text.length > 4 && !l.text.contains('AUTH') && !_cableEcho(l.text)) {
       final t = l.text.substring(4);
       return t[0].toUpperCase() + t.substring(1);
     }
   }
   return null;
 }
+
+bool _cableEcho(String t) => t.contains('->') || t.contains('�') || t.codeUnits.any((u) => u < 0x20 && u != 0x09);
 
 /// Tarjeta del bento: un ícono, qué es y cómo está. Encendida, toma su color de acento.
 /// Con poco alto (o [row]) se acomoda en una fila.
@@ -132,13 +139,20 @@ class BentoTile extends StatelessWidget {
                     child: Text(value!, style: T.heading.copyWith(color: fg), maxLines: 1),
                   ),
                 if (value != null) const SizedBox(height: 3),
-                Eyebrow(label, color: active ? tint : c.text2, maxLines: 1),
+                // Antes se achica un poco que cortarse: «VELO…» en un teléfono angosto no dice nada.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Eyebrow(label, color: active ? tint : c.text2, maxLines: 1),
+                ),
               ]);
               final glyph = AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
                 child: Icon(icon, key: ValueKey(icon), size: 24, color: fg),
               );
               if (row || box.maxHeight < 64) {
+                // En fila y angosta, el ícono le quita el lugar a las palabras: se va y quedan las palabras.
+                if (box.maxWidth < 120) return Align(alignment: Alignment.centerLeft, child: words);
                 return Row(children: [glyph, const SizedBox(width: 12), Expanded(child: words)]);
               }
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [glyph, const Spacer(), words]);
@@ -566,6 +580,7 @@ class _PaperTileState extends State<PaperTile> {
           _ when !on => 'Sin conexión',
           null => 'Pon el robot en la esquina de abajo a la izquierda, mirando a lo largo, y toca 0,0',
           _ when robotGoing(_s) => 'Yendo…',
+          _ when robotStepping(_s) => 'Moviéndose…',
           final p => 'x ${cm(p.x)} · y ${cm(p.y)} cm · ${p.deg.round()}°',
         };
 
@@ -672,12 +687,16 @@ class _Hint extends StatelessWidget {
   }
 }
 
-/// Manejar: el joystick en su tarjeta, y arriba qué está haciendo el robot.
+/// Manejar: el joystick en su tarjeta, y arriba qué está haciendo el robot. [action] va al lado del título (el
+/// micrófono); [statusColor] pinta el estado (por ejemplo, lo que respondió la voz) y [hint] va debajo.
 class DriveTile extends StatelessWidget {
   final Session session;
   final String status;
+  final Color? statusColor;
+  final String? hint;
+  final Widget? action;
   final Widget Function(double size) joystick;
-  const DriveTile({super.key, required this.session, required this.status, required this.joystick});
+  const DriveTile({super.key, required this.session, required this.status, required this.joystick, this.statusColor, this.hint, this.action});
 
   @override
   Widget build(BuildContext context) {
@@ -688,14 +707,19 @@ class DriveTile extends StatelessWidget {
         Row(children: [
           Icon(Ic.steering, size: 18, color: c.text2),
           const SizedBox(width: 8),
-          const Eyebrow('Manejar', maxLines: 1),
+          const Expanded(child: Eyebrow('Manejar', maxLines: 1)),
+          ?action,
         ]),
         const SizedBox(height: 6),
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 160),
           layoutBuilder: _alignStart,
-          child: Text(status, key: ValueKey(status), style: T.callout, maxLines: 2),
+          child: Text(status, key: ValueKey(status), style: T.callout.copyWith(color: statusColor), maxLines: 2, overflow: TextOverflow.ellipsis),
         ),
+        if (hint != null) ...[
+          const SizedBox(height: 3),
+          Text(hint!, style: T.small.copyWith(color: c.text3), maxLines: 2, overflow: TextOverflow.ellipsis),
+        ],
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) => Center(child: joystick(min(box.maxWidth, box.maxHeight).clamp(96.0, 210.0))),

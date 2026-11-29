@@ -15,8 +15,9 @@ import 'status.dart';
 /// Ruedas en el orden del programa del carrito 4x4: DI, TI, DD, TD.
 const _wheelNames = ['Delantera izq.', 'Trasera izq.', 'Delantera der.', 'Trasera der.'];
 
-/// Piezas del robot en el orden de V27: rueda izquierda, rueda derecha y lápiz.
-const _robotParts = ['Rueda izquierda', 'Rueda derecha', 'Lápiz'];
+/// Piezas del robot en el orden de V27: rueda izquierda, rueda derecha, lápiz y (desde carro-0.8) las pantallas
+/// de los ojos, por si quedaron montadas de cabeza.
+const _robotParts = ['Rueda izquierda', 'Rueda derecha', 'Lápiz', 'Pantallas'];
 
 /// Hoja para probar las ruedas (y el lápiz del robot) e invertir lo que gire al revés, sin recablear.
 /// En el robot también tiene sus medidas, para que las letras salgan del tamaño pedido.
@@ -100,11 +101,18 @@ class _CarroAjustesState extends State<_CarroAjustes> {
         final c = context.c;
         final on = _s.connected;
         final robot = isRobot(_s);
-        final n = robot ? 3 : 4;
+        // El robot dice cuántas piezas tiene: tres hasta carro-0.7, cuatro (con las pantallas) desde carro-0.8.
+        final n = robot ? (_s.values[CarPins.invert]?.length == 4 ? 4 : 3) : 4;
         final inv = invertFlags(_s, n);
         final testing = _testing != null;
         Widget part(int i) => Expanded(
-              child: _WheelTile(label: robot ? _robotParts[i] : _wheelNames[i], inverted: inv[i], enabled: on && !testing, onTap: () => _toggle(i, n)),
+              child: _WheelTile(
+                label: robot ? _robotParts[i] : _wheelNames[i],
+                onText: robot && i == 3 ? 'De cabeza' : 'Invertida',
+                inverted: inv[i],
+                enabled: on && !testing,
+                onTap: () => _toggle(i, n),
+              ),
             );
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
@@ -116,7 +124,8 @@ class _CarroAjustesState extends State<_CarroAjustes> {
                       eyebrow: 'Auto Robot',
                       title: 'Ruedas y lápiz',
                       detail: 'Con el robot en el aire, toca «Probar»: cada rueda da un cuarto de vuelta hacia adelante y el '
-                          'lápiz baja y sube. Si algo va al revés, actívalo aquí para invertirlo.',
+                          'lápiz baja y sube. Si algo va al revés, actívalo aquí para invertirlo. Si los ojos se ven '
+                          'al revés, activa «Pantallas».',
                     )
                   : const SheetHeader(
                       eyebrow: 'Auto Robot',
@@ -130,7 +139,22 @@ class _CarroAjustesState extends State<_CarroAjustes> {
             if (robot) ...[
               Row(children: [part(0), const SizedBox(width: 10), part(1)]),
               const SizedBox(height: 10),
-              Row(children: [part(2)]),
+              Row(children: [part(2), if (n == 4) ...[const SizedBox(width: 10), part(3)]]),
+              // Desde carro-0.8: la franja de mensajes en las pantallas de los ojos (de fábrica, solo los ojos).
+              if (_s.values.containsKey(CarPins.faceText)) ...[
+                const SizedBox(height: 10),
+                _WheelTile(
+                  label: 'Letras en los ojos',
+                  onText: 'Visibles',
+                  offText: 'Ocultas',
+                  inverted: _s.values[CarPins.faceText] == '1',
+                  enabled: on && !testing,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    _s.send(CarPins.faceText, _s.values[CarPins.faceText] == '1' ? 0 : 1);
+                  },
+                ),
+              ],
             ] else ...[
               Row(children: [part(0), const SizedBox(width: 10), part(2)]),
               const SizedBox(height: 10),
@@ -185,7 +209,18 @@ class _WheelTile extends StatelessWidget {
   final String label;
   final bool inverted, enabled;
   final VoidCallback onTap;
-  const _WheelTile({required this.label, required this.inverted, required this.enabled, required this.onTap});
+
+  /// Qué dice activada y apagada: «Invertida» / «Normal» (una rueda, el lápiz), «De cabeza» (las pantallas),
+  /// «Visibles» / «Ocultas» (las letras).
+  final String onText, offText;
+  const _WheelTile({
+    required this.label,
+    required this.inverted,
+    required this.enabled,
+    required this.onTap,
+    this.onText = 'Invertida',
+    this.offText = 'Normal',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -201,7 +236,7 @@ class _WheelTile extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label, style: T.callout, maxLines: 2),
               const SizedBox(height: 4),
-              Eyebrow(inverted ? 'Invertida' : 'Normal', color: inverted ? c.amber : c.text3),
+              Eyebrow(inverted ? onText : offText, color: inverted ? c.amber : c.text3),
             ]),
           ),
           Toggle(value: inverted, activeColor: c.amber, onChanged: enabled ? (_) => onTap() : null),

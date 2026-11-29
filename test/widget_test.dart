@@ -582,13 +582,19 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 900));
       expect(s.connected, isTrue);
       expect(s.keyed, isFalse);
-      // La demo es el robot que escribe (carro-0.6): rueda izquierda, rueda derecha y lápiz.
-      expect(invertFlags(s, 3), [false, true, false], reason: 'SYNC trae lo invertido: la rueda derecha va en espejo');
+      // La demo es el robot que escribe: rueda izquierda, rueda derecha, lápiz y pantallas (como carro-0.8 de
+      // fábrica: ninguna rueda invertida y las pantallas de cabeza).
+      expect(invertFlags(s, 4), [false, false, false, true], reason: 'SYNC trae lo invertido');
+      expect(s.values[CarPins.faceText], '0', reason: 'y los ojos sin letras');
 
-      s.send(CarPins.invert, '001');
+      s.send(CarPins.invert, '0010');
       await Future<void>.delayed(const Duration(milliseconds: 200));
-      expect(s.values[CarPins.invert], '001');
-      expect(invertFlags(s, 3), [false, false, true]);
+      expect(s.values[CarPins.invert], '0010');
+      expect(invertFlags(s, 4), [false, false, true, false]);
+
+      s.send(CarPins.invert, '010');
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(s.values[CarPins.invert], '0100', reason: 'con tres (una app vieja), las pantallas quedan como estaban');
       await s.disconnect();
     });
 

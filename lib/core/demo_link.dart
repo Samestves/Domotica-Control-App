@@ -9,8 +9,8 @@ import 'link.dart';
 import 'protocol.dart';
 
 /// Placa simulada dentro del teléfono. Sirve para probar y mostrar la app sin hardware.
-/// El «carro» de la demo es el robot que escribe (como carro-0.7): lápiz, escritura, medidas, la hoja con su
-/// 0,0 y su cerca, ir a un punto, la prueba y la cara.
+/// El «carro» de la demo es el robot que escribe (como carro-0.8): lápiz, escritura, medidas, la hoja con su
+/// 0,0 y su cerca, ir a un punto, pasos medidos (MOVER y GIRAR, los de la voz), la prueba y la cara.
 class DemoLink extends DeviceLink {
   final String profile; // 'casa' o 'carro'
   final Duration casaGrace;
@@ -22,13 +22,17 @@ class DemoLink extends DeviceLink {
   /// Una sola semilla: la demo se comporta igual cada vez (las pruebas lo agradecen).
   final _rnd = Random(7);
 
-  String _invert = '010';
+  /// Como carro-0.8 de fábrica: ninguna rueda invertida y las pantallas de los ojos de cabeza.
+  String _invert = '0001';
   bool _pen = false;
+
+  /// Letras en las pantallas de los ojos (V35): como carro-0.8 de fábrica, sin letras.
+  bool _faceText = false;
   String _measures = '65,120,30,1000';
 
   /// La escritura, ir a un punto o la prueba: una sola cosa a la vez, como en la placa.
   Timer? _job;
-  String _jobKind = ''; // 'escribir', 'ir' o ''
+  String _jobKind = ''; // 'escribir', 'ir', 'mover' o ''
 
   // Dónde está, como lo cuenta la placa (mm, mm y radianes), y la hoja (la demo trae una carta).
   double _x = 0, _y = 0, _th = 0;
@@ -160,7 +164,38 @@ class DemoLink extends DeviceLink {
     step();
   }
 
-  String _busyText() => _jobKind == 'escribir' ? 'el robot esta escribiendo' : 'el robot va hacia un punto';
+  String _busyText() => switch (_jobKind) {
+        'escribir' => 'el robot esta escribiendo',
+        'ir' => 'el robot va hacia un punto',
+        _ => 'el robot se esta moviendo',
+      };
+
+  /// MOVER y GIRAR: un paso medido que termina solo, con el lápiz como esté (abajo, la tinta queda en la hoja).
+  void _stepBy({double mm = 0, double deg = 0, required String ok}) {
+    if (_jobKind.isNotEmpty) return emitLine('ERR:${_busyText()}: toca Parar primero');
+    final tx = _x + mm * cos(_th), ty = _y + mm * sin(_th), paper = _paper;
+    if (mm != 0 && _origin && paper != null && !paper.contains(tx, ty)) return emitLine('ERR:ese movimiento saca al robot de la hoja');
+    _stopJob();
+    _jobKind = 'mover';
+    _reportJob('mover');
+    emitLine(ok);
+    final sx = _x, sy = _y, sth = _th;
+    final ticks = max(1, max((mm.abs() / 3).ceil(), (deg.abs() / 15).ceil())); // 60 mm/s · 300°/s
+    var k = 0;
+    _job = Timer.periodic(const Duration(milliseconds: 50), (t) {
+      final f = min(1.0, ++k / ticks);
+      _x = sx + (tx - sx) * f;
+      _y = sy + (ty - sy) * f;
+      _th = sth + deg * pi / 180 * f;
+      _reportPose();
+      if (k < ticks) return;
+      t.cancel();
+      _th = (_th + pi) % (2 * pi) - pi;
+      _jobKind = '';
+      _reportJob();
+      emitLine('OK:LLEGO');
+    });
+  }
 
   // ---------------------------------------------------------------- la hoja: 0,0, ir a un punto y alinearse
 
@@ -323,6 +358,7 @@ class DemoLink extends DeviceLink {
     if (m.kind == 'SYNC') {
       emitLine('V${CarPins.invert}:$_invert');
       emitLine('V${CarPins.measures}:$_measures');
+      emitLine('V${CarPins.faceText}:${_faceText ? 1 : 0}');
       emitLine('V${CarPins.pen}:${_pen ? 1 : 0}');
       emitLine('V${CarPins.writing}:0');
       emitLine('V${CarPins.paper}:${_paper?.wire ?? '0,0'}');
@@ -343,10 +379,19 @@ class DemoLink extends DeviceLink {
       return _goTo(p[0]!.toDouble(), p[1]!.toDouble());
     }
     if (m.kind == 'CARA') return _watchFace(m.value == '1');
+    if (m.kind == 'MOVER' || m.kind == 'GIRAR') {
+      final turn = m.kind == 'GIRAR', v = int.tryParse(m.value);
+      if (v == null || v == 0 || v.abs() > (turn ? 360 : 2000)) return emitLine('ERR:usa ${turn ? 'GIRAR:grados' : 'MOVER:mm'}');
+      return turn ? _stepBy(deg: v.toDouble(), ok: 'OK:GIRAR $v') : _stepBy(mm: v.toDouble(), ok: 'OK:MOVER $v');
+    }
     if (line.startsWith('ESCRIBIR:')) return _write(line.substring('ESCRIBIR:'.length));
-    if (m.pin == CarPins.invert && RegExp(r'^[01]{3}$').hasMatch(m.value)) {
-      _invert = m.value;
+    if (m.pin == CarPins.invert && RegExp(r'^[01]{3,4}$').hasMatch(m.value)) {
+      _invert = m.value.length == 4 ? m.value : m.value + _invert[3]; // con tres, las pantallas quedan igual
       return emitLine('V${CarPins.invert}:$_invert');
+    }
+    if (m.pin == CarPins.faceText && int.tryParse(m.value) != null) {
+      _faceText = m.value != '0';
+      return emitLine('V${CarPins.faceText}:${_faceText ? 1 : 0}');
     }
     if (m.pin == CarPins.pen) {
       // Siempre se confirma, aunque ya estuviera así (como la placa). Ocupado, lo maneja el robot.

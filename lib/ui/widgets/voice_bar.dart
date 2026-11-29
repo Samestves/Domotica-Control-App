@@ -22,7 +22,7 @@ class VoiceBar extends StatelessWidget {
       builder: (context, _) => Row(children: [
         Expanded(child: _Status(voice: voice, connected: session.connected)),
         const SizedBox(width: 14),
-        _MicButton(
+        MicButton(
           listening: voice.listening,
           // Mientras dice «Enviando», el micrófono espera a que la placa confirme.
           enabled: (session.connected || voice.listening) && voice.status != VoiceStatus.working,
@@ -119,21 +119,24 @@ class _WaveState extends State<_Wave> with SingleTickerProviderStateMixin {
 }
 
 /// Botón redondo del micrófono. Rojo y con un anillo que late mientras escucha.
-class _MicButton extends StatefulWidget {
+/// El micrófono: toca para hablar; mientras escucha queda rojo y late.
+class MicButton extends StatefulWidget {
   final bool listening;
   final bool enabled;
   final VoidCallback onTap;
-  const _MicButton({required this.listening, required this.enabled, required this.onTap});
+  final double size;
+  final String? label;
+  const MicButton({super.key, required this.listening, required this.enabled, required this.onTap, this.size = 60, this.label});
 
   @override
-  State<_MicButton> createState() => _MicButtonState();
+  State<MicButton> createState() => _MicButtonState();
 }
 
-class _MicButtonState extends State<_MicButton> with SingleTickerProviderStateMixin {
+class _MicButtonState extends State<MicButton> with SingleTickerProviderStateMixin {
   late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
 
   @override
-  void didUpdateWidget(_MicButton old) {
+  void didUpdateWidget(MicButton old) {
     super.didUpdateWidget(old);
     if (widget.listening && !_pulse.isAnimating) _pulse.repeat();
     if (!widget.listening) _pulse.stop();
@@ -152,7 +155,7 @@ class _MicButtonState extends State<_MicButton> with SingleTickerProviderStateMi
     final fg = widget.listening ? Colors.white : c.onInverse;
     return Semantics(
       button: true,
-      label: widget.listening ? 'Dejar de escuchar' : 'Dar una orden por voz',
+      label: widget.listening ? 'Dejar de escuchar' : (widget.label ?? 'Dar una orden por voz'),
       child: Tap(
         onTap: widget.enabled ? widget.onTap : null,
         scale: 0.92,
@@ -161,8 +164,8 @@ class _MicButtonState extends State<_MicButton> with SingleTickerProviderStateMi
           child: AnimatedBuilder(
             animation: _pulse,
             builder: (context, child) => Container(
-              width: 60,
-              height: 60,
+              width: widget.size,
+              height: widget.size,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: widget.listening ? Border.all(color: c.red.withValues(alpha: 1 - _pulse.value), width: 1 + 6 * _pulse.value) : null,
@@ -172,7 +175,7 @@ class _MicButtonState extends State<_MicButton> with SingleTickerProviderStateMi
             ),
             child: Container(
               decoration: BoxDecoration(shape: BoxShape.circle, color: bg),
-              child: Icon(widget.listening ? Ic.stop : Ic.micFill, color: fg, size: 24),
+              child: Icon(widget.listening ? Ic.stop : Ic.micFill, color: fg, size: widget.size * .4),
             ),
           ),
         ),

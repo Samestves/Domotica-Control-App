@@ -12,7 +12,17 @@
   Las filas 0 a 15 son la franja de arriba (amarilla en la pantalla de dos colores): conexión, velocidad y
   mensajes. Las filas 16 a 63, los ojos.
 
-  Sin pantallas el robot funciona igual: la que no responde se vuelve a buscar cada 3 s.
+  De cabeza (desde carro-0.8): si las pantallas quedaron montadas al revés, la app las gira (Ajustes del robot →
+  Pantallas, el cuarto número de V27). La imagen sale girada y la franja de mensajes pasa abajo, donde queda la
+  parte amarilla. De fábrica van de cabeza, como las montó el grupo.
+
+  Sin letras (desde carro-0.8): la franja de mensajes (conexión, velocidad y textos) se puede apagar y quedan solo
+  los ojos (V35 en la app: Ajustes del robot → Letras). De fábrica, sin letras, como pidió el grupo.
+
+  Sin pantallas el robot funciona igual: la que no responde se vuelve a buscar cada 3 s. Si una que ya estaba deja
+  de responder un momento (un cable flojo), se busca otra vez enseguida y la otra sigue con su ojo: la cara
+  entera en una sola pantalla es solo para un robot que nunca tuvo la segunda (antes se veían tres ojos: dos en
+  la que quedaba y el último cuadro congelado en la que falló).
   Nunca frena al robot: cada vuelta de loop() envía como mucho una franja de 8 filas (unos 3 ms).
 
   La app también puede ver la cara (desde carro-0.7): caraState() y caraLabel() dicen lo que la cara quiere
@@ -38,6 +48,7 @@ namespace cara {
 // ===================== Pantalla: búfer de 1 bit, igual al del chip =====================
 const int W = 128, H = 64, BAND = 16, PAGES = H / 8;
 const uint32_t RETRY_MS = 3000, FRAME_MS = 33;   // buscar la pantalla otra vez · un cuadro cada 33 ms (30 por s)
+const uint32_t LOST_MS = 400, LOST_FOR = 10000;  // una que ya estaba y falló: se busca cada 0,4 s por 10 s
 const uint8_t ADDRS[] = {0x3C, 0x3D};
 
 // Una pantalla en su propio bus I2C, con su imagen: byte = 8 filas de una columna (bit 0 arriba), como en el chip.
@@ -46,13 +57,22 @@ struct Oled {
   int sda, scl;
   const char* name;
   uint8_t addr = 0;                      // 0 = sin pantalla
-  uint32_t retryAt = 0;
+  bool seen = false;                     // respondió alguna vez desde que se encendió el robot
+  uint32_t retryAt = 0, lostAt = 0;      // cuándo buscarla otra vez · cuándo dejó de responder
   uint8_t fb[W * PAGES];
   Oled(TwoWire& b, int d, int c, const char* n) : bus(b), sda(d), scl(c), name(n) {}
 };
 Oled screens[2] = {{Wire, OLED_SDA, OLED_SCL, "ojo izquierdo"}, {Wire1, OLED2_SDA, OLED2_SCL, "ojo derecho"}};
 uint8_t* fb = screens[0].fb;             // donde dibujan las funciones de abajo
 int page = -1;                           // franja que falta enviar del cuadro actual: 0..2·PAGES-1 (-1 = enviado)
+bool upsideDown = false;                 // pantallas montadas de cabeza: se envía la imagen girada (caraUpsideDown)
+bool showText = true;                    // la franja de mensajes; false = solo los ojos (caraText)
+
+uint8_t flip8(uint8_t b) {               // los 8 puntos de una columna, de abajo hacia arriba
+  b = (b & 0xF0) >> 4 | (b & 0x0F) << 4;
+  b = (b & 0xCC) >> 2 | (b & 0x33) << 2;
+  return (b & 0xAA) >> 1 | (b & 0x55) << 1;
+}
 
 bool command(Oled& o, const uint8_t* bytes, size_t n) {
   o.bus.beginTransmission(o.addr);
@@ -66,10 +86,20 @@ bool sendPage(Oled& o, int p) {
   const uint8_t col = OLED_SH1106 ? 2 : 0;
   const uint8_t at[] = {(uint8_t)(0xB0 | p), (uint8_t)(col & 0x0F), (uint8_t)(0x10 | (col >> 4))};
   if (!command(o, at, sizeof(at))) return false;
+  const uint8_t* src = o.fb + p * W;
+  uint8_t turned[W];
+  if (upsideDown) {
+    // Girada 180°: la franja p del chip es otra del búfer, leída de atrás para adelante y con sus filas al revés.
+    // La de mensajes (franjas 0 y 1 del búfer) queda abajo, donde está la parte amarilla, y los ojos arriba.
+    const int bandPages = BAND / 8;
+    const uint8_t* from = o.fb + (p < bandPages ? bandPages - 1 - p : PAGES + bandPages - 1 - p) * W;
+    for (int x = 0; x < W; x++) turned[x] = flip8(from[W - 1 - x]);
+    src = turned;
+  }
   for (int x = 0; x < W; x += 64) {      // de a 64 bytes: el búfer de Wire es de 128
     o.bus.beginTransmission(o.addr);
     o.bus.write(0x40);                   // lo que sigue son puntos
-    o.bus.write(o.fb + p * W + x, 64);
+    o.bus.write(src + x, 64);
     if (o.bus.endTransmission() != 0) return false;
   }
   return true;
@@ -99,6 +129,7 @@ bool start(Oled& o) {
   const uint8_t on[] = {0xAF};
   if (ok) ok = command(o, on, 1);
   if (!ok) o.addr = 0;
+  if (ok) o.seen = true;
   return ok;
 }
 
@@ -367,15 +398,16 @@ void drawBand(bool icons, bool bars) {
 }
 
 // La imagen de cada pantalla que respondió. Con dos, cada una es un ojo; con una, esa lleva la cara entera.
+// «Dos» es que las dos respondieron alguna vez: si una falla un momento, la otra sigue con su ojo solo.
 void draw() {
-  const bool both = screens[0].addr && screens[1].addr;
+  const bool both = screens[0].seen && screens[1].seen;
   for (int i = 0; i < 2; i++) {
     if (!screens[i].addr) continue;
     fb = screens[i].fb;
     memset(fb, 0, sizeof(screens[i].fb));
     const int eye = both ? (i == 0 ? 1 : -1) : 0;   // el ojo izquierdo del robot queda a la derecha de quien mira
     if (f.now < BOOT_CLOSE) drawLogo(f.now); else drawEyes(eye);
-    drawBand(eye <= 0, eye >= 0);
+    if (showText) drawBand(eye <= 0, eye >= 0);
   }
 }
 
@@ -398,14 +430,14 @@ void caraBegin() {
 void caraLoop(uint32_t ms) {
   for (Oled& o : screens) {              // la que no está se vuelve a buscar de vez en cuando
     if (o.addr || (int32_t)(ms - o.retryAt) < 0) continue;
-    o.retryAt = ms + RETRY_MS;
+    o.retryAt = ms + (o.seen && ms - o.lostAt < LOST_FOR ? LOST_MS : RETRY_MS);
     if (start(o)) { report(o, "encontrada."); page = -1; }
     return;                              // una búsqueda por vuelta: cada una tarda unos milisegundos
   }
   const bool any = screens[0].addr || screens[1].addr;
   if (any && page >= 0) {                // una franja por vuelta
     Oled& o = screens[page / PAGES];
-    if (o.addr && !sendPage(o, page % PAGES)) { o.addr = 0; o.retryAt = ms + RETRY_MS; report(o, "dejo de responder."); }
+    if (o.addr && !sendPage(o, page % PAGES)) { o.addr = 0; o.lostAt = ms; o.retryAt = ms + LOST_MS; report(o, "dejo de responder."); }
     if (++page == 2 * PAGES) page = -1;
     return;
   }
@@ -454,6 +486,20 @@ void caraKey(CaraKey k) {
 }
 
 void caraWake() { wake(); }
+
+void caraUpsideDown(bool on) {
+  if (on == upsideDown) return;
+  upsideDown = on;
+  if (page < 0) page = 0;                // se vuelve a enviar el cuadro, ya girado
+}
+bool caraIsUpsideDown() { return upsideDown; }
+
+void caraText(bool on) {
+  if (on == showText) return;
+  showText = on;
+  if (page < 0) page = 0;                // se vuelve a enviar el cuadro
+}
+bool caraHasText() { return showText; }
 
 void caraDrive(int left, int right) {
   int speed = max(abs(left), abs(right));
@@ -518,6 +564,10 @@ using cara::caraLoop;       // en cada vuelta de loop()
 using cara::caraLink;       // qué teléfonos están conectados (cada vez que cambia)
 using cara::caraKey;        // pide la clave, la aceptó o la rechazó
 using cara::caraWake;       // llegó una orden: si dormía, se despierta
+using cara::caraUpsideDown; // las pantallas están montadas de cabeza (true) o derechas
+using cara::caraIsUpsideDown;
+using cara::caraText;       // la franja de mensajes (true) o solo los ojos
+using cara::caraHasText;
 using cara::caraDrive;      // velocidad de cada rueda, -100 a 100
 using cara::caraTest;       // prueba: 0 a 3 (rueda izquierda, derecha, lápiz abajo, arriba), o -1 al terminar
 using cara::caraPen;        // el marcador baja (true) o sube
