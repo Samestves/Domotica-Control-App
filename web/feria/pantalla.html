@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="oscuro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pantalla del stand · Control Domótica</title>
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23000'/%3E%3Cpath d='M8 15 16 8l8 7v9H8z' fill='none' stroke='%23F0F0FA' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../feria/feria.css">
+<link rel="stylesheet" href="../feria/pantalla.css">
+</head>
+<body>
+<div class="tv" id="tv">
+  <header class="top">
+    <span class="brand"><span class="name">Control Domótica</span><span class="sep"></span><span class="section">Feria</span></span>
+    <span class="kicker"><span class="dot"></span>En vivo en el stand</span>
+  </header>
+
+  <main class="slides" id="slides">
+    <!-- 1 · Los dos QR -->
+    <section class="slide s-qr" data-ms="18000" aria-label="Los dos QR">
+      <div class="qr-head">
+        <span class="eyebrow"><i data-ic="sparkle"></i>Pruébalos en tu teléfono</span>
+        <h1>Escanea y mira cómo funcionan</h1>
+        <p class="lead">Abre la cámara del teléfono y apunta al código. Sin instalar nada.</p>
+      </div>
+      <div class="qr-cards">
+        <article class="qr-card">
+          <div class="code"><img src="../feria/img/qr-casa.svg" alt="QR de la casa domótica"></div>
+          <div class="txt"><span class="eyebrow"><i data-ic="house"></i>La casa</span><b>Casa domótica</b><span>Luces, puertas, persianas y alarma desde tu teléfono</span></div>
+        </article>
+        <article class="qr-card">
+          <div class="code"><img src="../feria/img/qr-robot.svg" alt="QR del robot"></div>
+          <div class="txt"><span class="eyebrow"><i data-ic="car"></i>El robot</span><b>Auto Robot</b><span>Hazlo escribir tu nombre y manéjalo con la voz</span></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 2 · La casa en vivo -->
+    <section class="slide s-demo" data-ms="26000" aria-label="La casa">
+      <div class="copy">
+        <span class="eyebrow"><i data-ic="house"></i>01 · La casa</span>
+        <h1>Una casa que obedece a tu teléfono</h1>
+        <ul class="points">
+          <li><span class="disc"><i data-ic="lightOn"></i></span><span><b>Luces, puertas y persianas</b>Con un toque, por Bluetooth o Wi‑Fi</span></li>
+          <li><span class="disc"><i data-ic="micFill"></i></span><span><b>Con la voz</b>«Abre el portón», «buenas noches»</span></li>
+          <li><span class="disc"><i data-ic="shieldOn"></i></span><span><b>Alarma</b>Suena a los 5 s si alguien entra</span></li>
+        </ul>
+        <div class="mini-qr"><img src="../feria/img/qr-casa.svg" alt=""><span><b>Pruébala tú</b>Escanea con la cámara</span></div>
+      </div>
+      <div class="phone"><div class="screen"><iframe data-src="../casa/?tema=oscuro#probar" title="La casa funcionando" tabindex="-1"></iframe></div></div>
+    </section>
+
+    <!-- 3 · El robot escribe -->
+    <section class="slide s-demo" data-ms="22000" aria-label="El robot escribe">
+      <div class="copy">
+        <span class="eyebrow"><i data-ic="write"></i>02 · El robot</span>
+        <h1>Un robot que escribe</h1>
+        <ul class="points">
+          <li><span class="disc"><i data-ic="pen"></i></span><span><b>Un marcador que sube y baja</b>Cada letra, de un solo trazo</span></li>
+          <li><span class="disc"><i data-ic="ruler"></i></span><span><b>Sabe dónde está</b>Cuenta cada paso de sus motores</span></li>
+          <li><span class="disc"><i data-ic="check"></i></span><span><b>Se calibra desde la app</b>Gira justo y avanza derecho</span></li>
+        </ul>
+        <div class="mini-qr"><img src="../feria/img/qr-robot.svg" alt=""><span><b>Hazlo escribir tu nombre</b>Escanea con la cámara</span></div>
+      </div>
+      <div class="phone"><div class="screen"><iframe data-src="../robot/?tema=oscuro#probar" title="El robot escribiendo" tabindex="-1"></iframe></div></div>
+    </section>
+
+    <!-- 4 · El robot maneja -->
+    <section class="slide s-demo" data-ms="18000" aria-label="El robot maneja">
+      <div class="copy">
+        <span class="eyebrow"><i data-ic="steering"></i>03 · Manejar</span>
+        <h1>Con el teléfono o con la voz</h1>
+        <ul class="points">
+          <li><span class="disc"><i data-ic="steering"></i></span><span><b>Un volante en la app</b>Como un auto a control remoto</span></li>
+          <li><span class="disc"><i data-ic="micFill"></i></span><span><b>Órdenes de voz</b>«Adelante», «gira a la derecha», «para»</span></li>
+          <li><span class="disc"><i data-ic="eye"></i></span><span><b>Ojos en vivo</b>Dos pantallas que miran hacia donde gira</span></li>
+        </ul>
+        <div class="mini-qr"><img src="../feria/img/qr-robot.svg" alt=""><span><b>Manéjalo tú</b>Escanea con la cámara</span></div>
+      </div>
+      <div class="phone"><div class="screen"><iframe data-src="../robot/?tema=oscuro#manejar" title="El robot manejando" tabindex="-1"></iframe></div></div>
+    </section>
+
+    <!-- 5 · La app -->
+    <section class="slide s-app" data-ms="16000" aria-label="La app">
+      <div class="copy">
+        <span class="eyebrow"><i data-ic="download"></i>04 · La app</span>
+        <h1>Una sola app para los dos</h1>
+        <ul class="points">
+          <li><span class="disc"><i data-ic="bluetooth"></i></span><span><b>Bluetooth o Wi‑Fi</b>Sin internet: cada placa crea su red</span></li>
+          <li><span class="disc"><i data-ic="lock"></i></span><span><b>Con clave</b>Solo el equipo maneja la maqueta y el robot</span></li>
+          <li><span class="disc"><i data-ic="demo"></i></span><span><b>Demo para todos</b>Bájala gratis y prueba la casa y el robot</span></li>
+        </ul>
+      </div>
+      <div class="shots">
+        <div class="shot-land"><img src="../feria/img/robot.webp" alt="La app con el panel del robot"></div>
+        <div class="shot-port"><img src="../feria/img/casa.webp" alt="La app con el panel de la casa"></div>
+        <div class="get"><div class="pair"><img src="../feria/img/qr-casa.svg" alt=""><img src="../feria/img/qr-robot.svg" alt=""></div><span><b>Bájala para Android</b>Desde cualquiera de los dos QR</span></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bottom">
+    <div class="dots" id="dots"></div>
+    <div class="bar"><i id="bar"></i></div>
+  </footer>
+
+  <div class="start" id="start">
+    <div class="start-in">
+      <span class="eyebrow">Control Domótica · pantalla del stand</span>
+      <h1>Casa domótica y Auto Robot</h1>
+      <button class="play" id="play" aria-label="Iniciar en pantalla completa"><i data-ic="play"></i></button>
+      <p class="small">Toca para iniciar en pantalla completa. Pasa solo. Flechas ← → para cambiar · espacio pausa · F pantalla completa.</p>
+    </div>
+  </div>
+  <div class="paused" id="paused" hidden><i data-ic="stop"></i>En pausa · espacio para seguir</div>
+</div>
+<script type="module" src="../feria/pantalla.js"></script>
+</body>
+</html>

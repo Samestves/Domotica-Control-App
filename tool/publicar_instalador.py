@@ -137,9 +137,9 @@ def build_feria() -> dict:
     for f in dst.glob("*.js"):
         js = re.sub(r"'\./([\w-]+\.js)'", lambda m: f"'./{m.group(1)}?v={v}'", f.read_text(encoding="utf-8"))
         f.write_text(js, encoding="utf-8", newline="")
-    for page in ("casa", "robot"):
+    for page in ("casa", "robot", "pantalla"):   # pantalla: la del televisor del stand
         html = (FERIA / f"{page}.html").read_text(encoding="utf-8")
-        html = re.sub(r'"\.\./feria/([\w/.-]+\.(?:js|css|webp))"', lambda m: f'"../feria/{m.group(1)}?v={v}"', html)
+        html = re.sub(r'"\.\./feria/([\w/.-]+\.(?:js|css|webp|svg))"', lambda m: f'"../feria/{m.group(1)}?v={v}"', html)
         (OUT / page).mkdir()
         (OUT / page / "index.html").write_text(html, encoding="utf-8", newline="")
     info = app_info()
