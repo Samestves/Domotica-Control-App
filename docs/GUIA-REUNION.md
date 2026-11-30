@@ -100,7 +100,7 @@ vez por versión. Se apagan en **Ajustes → Avisos**. En teléfonos Xiaomi conv
 ## Mostrar la app sin la maqueta
 
 1. Abre **Casa (demo)**. Prende luces, abre puertas y mueve persianas.
-2. **Arma la seguridad** y abre el **portón del garaje** o la **puerta principal**. A los pocos segundos suena la alarma: el teléfono vibra y el panel se pone en rojo. En la placa real espera 20 s, como en su versión de Blynk.
+2. **Arma la seguridad** y abre el **portón del garaje** o la **puerta principal**. A los pocos segundos suena la alarma: el teléfono vibra y el panel se pone en rojo. En la placa real espera 5 s desde `casa-1.2` (antes 20 s, como en su versión de Blynk).
 3. Enseña la **consola de mensajes**: ahí se ve lo que la app le dice a la placa (`V10:1`, `V1:1`…).
 4. Mantén presionado un control: se puede cambiar su **pin**, **invertirlo** o marcarlo como **no conectado**.
 

@@ -1055,7 +1055,7 @@ void main() {
     });
     await t.pumpWidget(ControlApp(state: app, home: Scaffold(body: ListenableBuilder(listenable: s, builder: (_, _) => SecurityCard(session: s)))));
     await t.pump();
-    expect(find.text('La puerta principal está abierta. Si la armas así, la sirena suena en 20 s.'), findsOneWidget);
+    expect(find.text('La puerta principal está abierta. Si la armas así, la sirena suena en unos segundos.'), findsOneWidget);
 
     await t.runAsync(() async {
       s.send(CasaPins.mainDoor, 0);

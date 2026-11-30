@@ -189,8 +189,8 @@ class _SecurityCardState extends State<SecurityCard> with SingleTickerProviderSt
     final description = sounding
         ? (_cause(notice, true) ?? 'Se abrió una entrada vigilada.')
         : openText != null
-            ? (armed ? '$openText Si sigue así 20 s, suena la sirena.' : '$openText Si la armas así, la sirena suena en 20 s.')
-            : (news ?? (armed ? 'Si el garaje o la puerta principal quedan abiertos 20 s, suena la sirena.' : 'Ármala para vigilar el garaje y la puerta principal.'));
+            ? (armed ? '$openText Si sigue así unos segundos, suena la sirena.' : '$openText Si la armas así, la sirena suena en unos segundos.')
+            : (news ?? (armed ? 'Si el garaje o la puerta principal quedan abiertos unos segundos, suena la sirena.' : 'Ármala para vigilar el garaje y la puerta principal.'));
     final warn = !sounding && openText != null;
     final accent = sounding ? c.red : (armed ? c.green : c.text2);
     PillState stateOf(int pin) => s.pending.contains(pin) ? PillState.busy : (s.unconfirmed.contains(pin) ? PillState.failed : PillState.idle);

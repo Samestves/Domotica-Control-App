@@ -8,7 +8,7 @@ import 'protocol.dart';
 class CasaSim {
   final void Function(String line) emit;
 
-  /// Tiempo para desarmar antes de que suene la sirena (en la placa real son 20 s).
+  /// Tiempo para desarmar antes de que suene la sirena (en la placa real, 5 s desde casa-1.2).
   final Duration grace;
 
   final Map<int, int> values = {for (final p in [...CasaPins.doors, ...CasaPins.blinds, ...CasaPins.lights]) p: 0};
@@ -23,7 +23,7 @@ class CasaSim {
   DateTime? _lockedUntil;
   static const _maxFails = 3, _lockSeconds = 30;
 
-  CasaSim(this.emit, {this.grace = const Duration(seconds: 20), this.usesClave = false});
+  CasaSim(this.emit, {this.grace = const Duration(seconds: 5), this.usesClave = false});
 
   void dispose() => _graceTimer?.cancel();
 

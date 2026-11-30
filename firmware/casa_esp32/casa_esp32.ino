@@ -1,5 +1,5 @@
 /*
-  Casa Domótica · programa para el ESP32 de la maqueta · versión casa-0.9
+  Casa Domótica · programa para el ESP32 de la maqueta · versión casa-1.2
   ----------------------------------------------------------------------
   Recibe mensajes de la app (por Bluetooth LE, Wi-Fi o el Monitor Serie) y mueve
   las salidas de la maqueta. También avisa a la app de cada cambio y de la alarma.
@@ -31,8 +31,8 @@
     cada 2 s; cuando aparece, cada servo vuelve a su posición. Lo mismo si se reinició (por ejemplo,
     porque le faltó corriente un instante): se nota antes de mover el siguiente servo.
 
-  Seguridad (igual que en su versión de Blynk): con la seguridad armada, si el garaje
-  o la puerta principal quedan abiertos 20 s, suena la sirena y las luces parpadean.
+  Seguridad: con la seguridad armada, si el garaje o la puerta principal quedan abiertos 5 s, suena la
+  sirena y las luces parpadean (hasta casa-1.1 eran 20 s, como en su versión de Blynk).
   Una puerta marcada como «no conectada» (desactivada) cuenta como cerrada.
 
   Otros mensajes:
@@ -71,6 +71,10 @@
   recibe «ERR:ya hay otro telefono conectado por Wi-Fi» y se cierra. Si el actual lleva más
   de 6 s sin mandar nada (la app manda PING cada 3 s), se cierra el actual y entra el nuevo.
 
+  Cambios de casa-1.2 (respecto de casa-1.1):
+    - La alarma suena a los 5 s de abrirse el garaje o la puerta principal con la seguridad armada (antes 20 s):
+      lo pidió el grupo para la feria. Se cambia en GRACE_MS.
+
   Cambios de casa-1.1 (respecto de casa-1.0):
     - Invertir una puerta cambia abrir por cerrar en su mismo recorrido (abre en 0° y cierra en 90°). Antes
       reflejaba el ángulo (abría igual en 90° y cerraba en 180°): la puerta seguía diciendo lo contrario de lo
@@ -108,7 +112,7 @@
 
 // ============ CONFIGURACIÓN ============
 #define DEVICE_NAME  "Casa Domotica"
-#define FW_VERSION   "casa-1.1"
+#define FW_VERSION   "casa-1.2"
 #define USE_BLE      1        // 1 = conectar por Bluetooth LE
 #define USE_WIFI     1        // 1 = conectar también por Wi-Fi
 #define WIFI_PROPIA  1        // 1 = el ESP32 crea su propia red · 0 = se une a la red de abajo
@@ -158,7 +162,7 @@ const int N = sizeof(ch) / sizeof(ch[0]);
 const uint8_t VPIN_GARAGE = 0, VPIN_MAIN_DOOR = 1, VPIN_SIREN = 9;
 const uint8_t VPIN_ALL_LIGHTS = 16, VPIN_ARMED = 17, VPIN_NOTICE = 18;
 const int DOOR_OPEN = 90, DOOR_CLOSED = 0;
-const unsigned long GRACE_MS = 20000;   // tiempo para desarmar antes de que suene
+const unsigned long GRACE_MS = 5000;    // tiempo para desarmar antes de que suene (hasta casa-1.1, 20 s)
 const unsigned long FLASH_MS = 200;     // parpadeo de las luces con la alarma
 const char* PREFS_NS = "casa2";
 

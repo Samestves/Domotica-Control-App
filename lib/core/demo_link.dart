@@ -56,7 +56,7 @@ class DemoLink extends DeviceLink {
   var _mood = (tired: 0, sad: 0, happy: 0, lx: 0, ly: 0);
 
   /// En la demo la alarma espera menos que en la placa real, para no aburrir al mostrarla.
-  DemoLink(this.profile, {this.casaGrace = const Duration(seconds: 8), this.letterTime = const Duration(milliseconds: 900)});
+  DemoLink(this.profile, {this.casaGrace = const Duration(seconds: 5), this.letterTime = const Duration(milliseconds: 900)});
 
   bool get _isCar => profile == 'carro';
 

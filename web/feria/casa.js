@@ -238,7 +238,7 @@ function setDoor(id, open) {
   s.door[id] = open;
   send(DOORS[id][1], open ? 1 : 0, `${DOORS[id][0]} ${open ? 'abierta' : 'cerrada'}`);
   if (open && s.armed && WATCHED.includes(id)) {
-    // En la placa espera 20 s; aquí, 3 para no aburrir.
+    // En la placa espera 5 s (desde casa-1.2); aquí, 3 para no aburrir.
     clearTimeout(alarmTimer);
     toast(`Seguridad armada: se abrió ${id === 'garage' ? 'el portón' : 'la puerta principal'}…`);
     alarmTimer = setTimeout(() => {

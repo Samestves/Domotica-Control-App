@@ -6,10 +6,10 @@
       "name": "Casa domótica",
       "short": "La casa",
       "icon": "house-simple",
-      "version": "casa-1.1",
+      "version": "casa-1.2",
       "notes": [
-        "Invertir una puerta cambia abrir por cerrar en su mismo recorrido: ya no empuja contra la pared.",
-        "Cada servo se suelta un segundo después de moverse, y si el módulo de los servos se reinicia, la placa lo prepara de nuevo sola.",
+        "La alarma suena a los 5 segundos de abrirse el garaje o la puerta principal con la seguridad armada (antes 20).",
+        "Invertir una puerta cambia abrir por cerrar en su mismo recorrido, y cada servo se suelta un segundo después de moverse.",
         "Se actualiza por Wi-Fi desde la app y conserva la clave y los ajustes que ya tenía la placa."
       ]
     },
