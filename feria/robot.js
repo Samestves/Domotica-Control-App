@@ -1,7 +1,7 @@
 // El robot de la feria: sus ojos, la hoja donde escribe (con las letras de la placa, lib/models/letras.dart) y el
 // volante. Todo se mueve con un solo reloj (requestAnimationFrame) y lo que no se ve no se dibuja.
-import { start, typeInto, sleep, whenVisible, reduced } from './comun.js?v=40c84dcf0e';
-import { ANCHO, ALTO, ESPACIO, MAX_LETRAS, TABLA } from './letras.js?v=40c84dcf0e';
+import { start, typeInto, sleep, whenVisible, reduced } from './comun.js?v=56f6459190';
+import { ANCHO, ALTO, ESPACIO, MAX_LETRAS, TABLA } from './letras.js?v=56f6459190';
 
 const $ = (id) => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';

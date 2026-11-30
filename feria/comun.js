@@ -1,5 +1,5 @@
 // Lo que comparten las dos páginas de la feria: iconos, tema, entradas al bajar, el aviso y la descarga de la app.
-import { IC } from './iconos.js?v=40c84dcf0e';
+import { IC } from './iconos.js?v=56f6459190';
 
 const REPO = 'Samestves/Domotica-Control-App';
 
@@ -19,6 +19,9 @@ export function fillIcons(root = document) {
 
 /** El tema del teléfono (oscuro si no dice nada), y lo sigue si cambia. */
 function theme() {
+  // ?tema=oscuro (o claro) lo fija: la pantalla del stand muestra estas páginas adentro, siempre en oscuro.
+  const fixed = new URLSearchParams(location.search).get('tema');
+  if (fixed === 'oscuro' || fixed === 'claro') { document.documentElement.dataset.theme = fixed; return; }
   const q = matchMedia('(prefers-color-scheme: light)');
   const set = () => { document.documentElement.dataset.theme = q.matches ? 'claro' : 'oscuro'; };
   set();
