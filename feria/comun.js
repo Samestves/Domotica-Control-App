@@ -1,5 +1,5 @@
 // Lo que comparten las dos páginas de la feria: iconos, tema, entradas al bajar, el aviso y la descarga de la app.
-import { IC } from './iconos.js?v=9905b203de';
+import { IC } from './iconos.js?v=40c84dcf0e';
 
 const REPO = 'Samestves/Domotica-Control-App';
 

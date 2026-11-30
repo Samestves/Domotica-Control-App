@@ -1,7 +1,7 @@
 // La casa de la feria: la maqueta dibujada y los controles de la app, con los mismos pines que la placa
 // (docs/GUIA-REUNION.md). Al abrir se maneja sola con órdenes de voz; en cuanto alguien toca algo, manda esa persona.
-import { icon, start, toast, typeInto, sleep, whenVisible, reduced } from './comun.js?v=9905b203de';
-import { IC } from './iconos.js?v=9905b203de';
+import { icon, start, toast, typeInto, sleep, whenVisible, reduced } from './comun.js?v=40c84dcf0e';
+import { IC } from './iconos.js?v=40c84dcf0e';
 
 const LIGHTS = { sala1: ['Luz sala 1', 10], sala2: ['Luz sala 2', 11], cocina: ['Luz cocina', 12], bano: ['Luz baño', 13], cuarto: ['Luz cuarto', 14], garaje: ['Luz garaje', 15] };
 const DOORS = { garage: ['Portón del garaje', 0], principal: ['Puerta principal', 1], salon: ['Puerta del salón', 2], bano: ['Puerta del baño', 3], cuarto: ['Puerta del cuarto', 4] };
@@ -238,7 +238,7 @@ function setDoor(id, open) {
   s.door[id] = open;
   send(DOORS[id][1], open ? 1 : 0, `${DOORS[id][0]} ${open ? 'abierta' : 'cerrada'}`);
   if (open && s.armed && WATCHED.includes(id)) {
-    // En la placa espera 20 s; aquí, 3 para no aburrir.
+    // En la placa espera 5 s (desde casa-1.2); aquí, 3 para no aburrir.
     clearTimeout(alarmTimer);
     toast(`Seguridad armada: se abrió ${id === 'garage' ? 'el portón' : 'la puerta principal'}…`);
     alarmTimer = setTimeout(() => {
