@@ -1,7 +1,7 @@
 // La casa de la feria: la maqueta dibujada y los controles de la app, con los mismos pines que la placa
 // (docs/GUIA-REUNION.md). Al abrir se maneja sola con órdenes de voz; en cuanto alguien toca algo, manda esa persona.
-import { icon, start, toast, typeInto, sleep, whenVisible, reduced } from './comun.js?v=56f6459190';
-import { IC } from './iconos.js?v=56f6459190';
+import { icon, start, toast, typeInto, sleep, whenVisible, reduced } from './comun.js?v=f7a08fcdaf';
+import { IC } from './iconos.js?v=f7a08fcdaf';
 
 const LIGHTS = { sala1: ['Luz sala 1', 10], sala2: ['Luz sala 2', 11], cocina: ['Luz cocina', 12], bano: ['Luz baño', 13], cuarto: ['Luz cuarto', 14], garaje: ['Luz garaje', 15] };
 const DOORS = { garage: ['Portón del garaje', 0], principal: ['Puerta principal', 1], salon: ['Puerta del salón', 2], bano: ['Puerta del baño', 3], cuarto: ['Puerta del cuarto', 4] };

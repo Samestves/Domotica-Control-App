@@ -1,7 +1,7 @@
 // Pantalla del stand: las diapositivas pasan solas. Las demostraciones son las páginas de los QR funcionando de
 // verdad dentro de un teléfono dibujado (se cargan al entrar, así su animación empieza desde el principio, y se
 // descargan al salir para no gastar la laptop).
-import { fillIcons } from './comun.js?v=56f6459190';
+import { fillIcons } from './comun.js?v=f7a08fcdaf';
 
 const slides = [...document.querySelectorAll('.slide')];
 const dots = document.getElementById('dots');
