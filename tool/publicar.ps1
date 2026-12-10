@@ -83,7 +83,9 @@ $portable = Join-Path $env:LOCALAPPDATA 'Programs\gh\bin\gh.exe'
 if (-not $gh -and (Test-Path $portable)) { $gh = $portable }
 if ($Publicar -and $gh) {
   $extra = if ($Prueba) { @('--prerelease') } else { @() }
-  $code = Run-Native { & $gh release create $tag $arm64 $arm --repo $repo --title "Alpha $version" --notes $Notas @extra | Out-Host }
+  # La etiqueta va en el commit de esta compilación (sin --target, gh no la crea y falla sin decir por qué).
+  $commit = (git rev-parse HEAD).Trim()
+  $code = Run-Native { & $gh release create $tag $arm64 $arm --repo $repo --target $commit --title "Alpha $version" --notes $Notas @extra | Out-Host }
   if ($code -ne 0) { throw 'GitHub no aceptó la Release. Revisa que el commit esté subido (git push) y que hayas iniciado sesión (gh auth login).' }
   Write-Host "Publicada: https://github.com/$repo/releases/tag/$tag"
   return
