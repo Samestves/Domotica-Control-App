@@ -86,6 +86,15 @@ class WifiNet {
     }
   }
 
+  /// true si la app ya puede ver las redes cercanas (sin preguntar nada).
+  static Future<bool> hasPermission() async {
+    try {
+      return await _ch.invokeMethod<bool>('tienePermisoWifi') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// true si el usuario marcó «No volver a preguntar» en el permiso de redes cercanas.
   static Future<bool> permissionBlocked() async {
     try {

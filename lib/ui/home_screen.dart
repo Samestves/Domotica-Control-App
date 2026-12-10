@@ -42,8 +42,11 @@ class HomeScreen extends StatefulWidget {
     if (_opening) return;
     final s = AppScope.read(context).session(d);
     if (!s.linked && !s.busy) s.connect();
-    await _push(context, d.profile == Profile.casa ? CasaPanel(device: d) : CarroPanel(device: d));
+    await _push(context, panelFor(d));
   }
+
+  /// El panel de cada placa: el de la casa o el del robot.
+  static Widget panelFor(SavedDevice d) => d.profile == Profile.casa ? CasaPanel(device: d) : CarroPanel(device: d);
 
   static void _add(BuildContext context) => _push(context, const AddDeviceScreen());
 
@@ -285,7 +288,7 @@ class _EmptyState extends StatelessWidget {
         const SizedBox(height: 14),
         const Text('Todavía no hay placas', style: T.heading),
         const SizedBox(height: 6),
-        Text('Agrega tu ESP32 o Arduino para controlarlo desde aquí.', style: T.small.copyWith(color: c.text2), textAlign: TextAlign.center),
+        Text('Enciende la casa o el robot y agrégalo: la app lo busca sola.', style: T.small.copyWith(color: c.text2), textAlign: TextAlign.center),
         const SizedBox(height: 22),
         PillButton('Agregar dispositivo', icon: Ic.plus, onTap: onAdd),
       ]),

@@ -9,6 +9,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import '../models/controls.dart';
 import '../state/app_state.dart';
 import 'voice_commands.dart';
+import 'voice_system.dart';
 
 enum VoiceStatus {
   idle,
@@ -30,6 +31,14 @@ enum VoiceStatus {
   failed,
 }
 
+/// Qué se le puede ofrecer a la persona cuando la voz falla.
+enum VoiceFix {
+  none,
+
+  /// Sin internet (o sin el español descargado): descargar el español para usar la voz sin conexión, o escribir.
+  spanish,
+}
+
 /// Escucha una frase con el reconocimiento de voz del teléfono (el mismo de Google),
 /// la convierte en una orden para la placa, espera su confirmación y la dice en voz alta.
 /// Qué frases entiende lo decide [understand]: las de la casa si no se dice otra cosa.
@@ -37,9 +46,40 @@ class VoiceController extends ChangeNotifier {
   /// Convierte una frase en una orden para la placa de [Session] (o dice por qué no se entendió).
   final VoiceParse Function(Session s, String phrase) understand;
 
-  VoiceController({VoiceParse Function(Session s, String phrase)? understand}) : understand = understand ?? _casa;
+  /// Si el teléfono tiene internet (las pruebas lo reemplazan).
+  final Future<bool> Function() online;
+
+  VoiceController({VoiceParse Function(Session s, String phrase)? understand, Future<bool> Function()? online})
+      : understand = understand ?? _casa,
+        online = online ?? VoiceSystem.online;
 
   static VoiceParse _casa(Session s, String phrase) => parseCasaCommand(phrase, isEnabled: (c) => c.isEnabledOn(s.device));
+
+  /// Los idiomas que se prueban, en orden, cuando Android dice que le falta uno: el español del teléfono
+  /// (es-VE, es-CO…), después los dos que Google deja descargar para usar sin internet (Estados Unidos y España)
+  /// y al final el idioma del teléfono sin pedir ninguno (null). [available] son los que ofrece el reconocedor.
+  @visibleForTesting
+  static List<String?> spanishCandidates(String? system, List<String> available) {
+    String norm(String id) => id.replaceAll('_', '-').toLowerCase();
+    bool spanish(String id) => norm(id).startsWith('es');
+    final out = <String?>[];
+    void add(String? id) {
+      if (!out.contains(id)) out.add(id);
+    }
+
+    if (system != null && spanish(system)) add(system);
+    for (final want in const ['es-us', 'es-es', 'es-419', 'es-mx']) {
+      for (final id in available) {
+        if (norm(id) == want) add(id);
+      }
+    }
+    if (out.isEmpty) {
+      final any = available.where(spanish);
+      if (any.isNotEmpty) add(any.first);
+    }
+    add(null);
+    return out;
+  }
 
   /// El reconocedor es uno solo para toda la app (el plugin siempre devuelve el mismo).
   /// Por eso cada pantalla le conecta sus avisos al abrir y se los quita al cerrar.
@@ -49,7 +89,18 @@ class VoiceController extends ChangeNotifier {
   bool _ttsReady = false;
   bool _disposed = false;
   Future<bool>? _initializing;
-  String? _locale;
+
+  /// Ver [spanishCandidates]. Se avanza al siguiente cuando Android dice que le falta el idioma, y se queda en
+  /// el que funcionó.
+  List<String?> _locales = const [null];
+  int _localeAt = 0;
+  String? get _locale => _locales[_localeAt];
+
+  /// El reconocedor ofrece algún español (si no, hay que agregarlo en los ajustes de voz de Google).
+  bool _hasSpanish = true;
+
+  /// Qué se puede ofrecer después de un fallo (ver [VoiceFix]).
+  VoiceFix fix = VoiceFix.none;
 
   /// Por qué no se pudo usar el reconocimiento de voz, para explicarlo.
   String _initProblem = 'No puedo usar el micrófono. Revisa el permiso en Ajustes.';
@@ -137,14 +188,22 @@ class VoiceController extends ChangeNotifier {
     }
     _attach();
     try {
-      final locales = await _stt.locales();
-      final spanish = locales.where((l) => l.localeId.toLowerCase().startsWith('es')).map((l) => l.localeId).toList();
-      final system = await _stt.systemLocale();
-      _locale = (system != null && system.localeId.toLowerCase().startsWith('es')) ? system.localeId : (spanish.isEmpty ? null : spanish.first);
+      final available = [for (final l in await _stt.locales()) l.localeId];
+      final system = (await _stt.systemLocale())?.localeId;
+      _locales = spanishCandidates(system, available);
+      _hasSpanish = _locales.first != null;
     } catch (_) {
-      _locale = null; // se usa el idioma del teléfono
+      _locales = const [null]; // se usa el idioma del teléfono
     }
+    _localeAt = 0;
     return true;
+  }
+
+  /// Pide descargar el español para entender sin internet (ver [VoiceSystem.downloadSpanish]).
+  Future<void> downloadSpanish() {
+    final offline = _locales.firstWhere((l) => l != null && RegExp(r'^es[-_](US|ES)$', caseSensitive: false).hasMatch(l),
+        orElse: () => 'es-US');
+    return VoiceSystem.downloadSpanish(offline!.replaceAll('_', '-'));
   }
 
   /// Conecta los avisos del reconocedor a esta pantalla (otra pantalla pudo haberlos tenido antes).
@@ -196,6 +255,8 @@ class VoiceController extends ChangeNotifier {
     if (_disposed) return;
     _turn++;
     _retried = false;
+    _langTries = 0;
+    fix = VoiceFix.none;
     heard = '';
     message = '';
     level = 0;
@@ -318,29 +379,50 @@ class VoiceController extends ChangeNotifier {
     }
   }
 
+  static const _languageErrors = {'error_language_unavailable', 'error_language_not_supported'};
+  static const _networkErrors = {'error_network', 'error_network_timeout', 'error_server', 'error_server_disconnected'};
+
+  /// Idiomas probados en este turno después de que Android dijo que le faltaba uno.
+  int _langTries = 0;
+
   void _onError(SpeechRecognitionError e) {
     if (_disposed) return;
     final turn = _turn;
-    _mark('error: ${e.errorMsg}');
-    final busy = e.errorMsg == 'error_busy' || e.errorMsg == 'error_client';
-    if (_stale && !busy) return; // error del stop() anterior: no cierra este turno
-    _lastError = e.errorMsg;
+    final err = e.errorMsg;
+    _mark('error: $err');
+    final busy = err == 'error_busy' || err == 'error_client';
+    // Un error del stop() anterior no cierra este turno. Los del idioma sí cuentan: llegan enseguida.
+    if (_stale && !busy && !_languageErrors.contains(err)) return;
+    _lastError = err;
     // El reconocedor seguía ocupado con el turno anterior: se reintenta una vez.
-    if ((e.errorMsg == 'error_busy' || e.errorMsg == 'error_client') && !_retried && heard.isEmpty) {
+    if (busy && !_retried && heard.isEmpty) {
       _retried = true;
       Timer(const Duration(milliseconds: 400), () {
         if (turn == _turn && listening) _listen();
       });
       return;
     }
-    final problem = switch (e.errorMsg) {
-      'error_network' || 'error_network_timeout' || 'error_server' || 'error_server_disconnected' =>
-        'El reconocimiento de voz necesita internet, o el paquete de voz en español descargado.',
+    // Le falta este idioma (por ejemplo, sin internet solo sirve el español descargado): se prueba el siguiente.
+    if (_languageErrors.contains(err) && heard.isEmpty && _langTries < _locales.length - 1) {
+      _langTries++;
+      final before = _locale;
+      _localeAt = (_localeAt + 1) % _locales.length;
+      _mark('sin el idioma $before: pruebo ${_locale ?? 'el del teléfono'}');
+      Timer(const Duration(milliseconds: 250), () {
+        if (turn == _turn && listening) _listen();
+      });
+      return;
+    }
+    if (_languageErrors.contains(err) || _networkErrors.contains(err)) {
+      _turn++;
+      _explainOffline(language: _languageErrors.contains(err));
+      return;
+    }
+    final problem = switch (err) {
       'error_permission' || 'error_insufficient_permissions' =>
         'Necesito permiso para usar el micrófono. Actívalo en Ajustes → Apps → Control Domótica → Permisos.',
-      'error_language_unavailable' || 'error_language_not_supported' =>
-        'El reconocimiento de voz no tiene el español instalado. Agrégalo en los ajustes de voz de Google.',
       'error_audio_error' => 'Otra app está usando el micrófono. Ciérrala e intenta de nuevo.',
+      'error_too_many_requests' => 'El reconocimiento de voz pidió una pausa. Espera unos segundos e intenta de nuevo.',
       _ => null,
     };
     if (problem != null) {
@@ -350,6 +432,20 @@ class VoiceController extends ChangeNotifier {
     }
     // Silencio o algo que no se reconoció: se usa lo que haya escuchado.
     Timer(const Duration(milliseconds: 300), () => _finish(turn));
+  }
+
+  /// La voz no puede entender: le falta el idioma o el internet. Explica cuál de las dos y ofrece el arreglo.
+  Future<void> _explainOffline({required bool language}) async {
+    _localeAt = 0; // el próximo toque vuelve a empezar por el mejor idioma
+    final turn = _turn;
+    final hasInternet = await online();
+    if (_disposed || turn != _turn) return; // ya empezó otro turno: no se pisa
+    final text = !hasInternet
+        ? 'Sin internet, la voz necesita el español descargado en el teléfono. Conéctate a internet o descárgalo.'
+        : language
+            ? 'Al reconocimiento de voz le falta el español. Descárgalo y vuelve a intentar.'
+            : 'El reconocimiento de voz no contestó. Revisa el internet e intenta de nuevo.';
+    _show(VoiceStatus.failed, text, speak: false, fix: VoiceFix.spanish);
   }
 
   /// Termina el turno una sola vez y procesa la frase.
@@ -362,7 +458,7 @@ class VoiceController extends ChangeNotifier {
       final noMatch = _lastError == 'error_no_match';
       _show(
         VoiceStatus.unclear,
-        _locale == null
+        !_hasSpanish
             ? 'Tu teléfono no tiene el español para el reconocimiento de voz. Agrégalo en los ajustes de voz de Google.'
             : noMatch
                 ? 'Te escuché, pero no entendí las palabras. Habla un poco más cerca del teléfono.'
@@ -395,14 +491,16 @@ class VoiceController extends ChangeNotifier {
     problem == null ? _show(VoiceStatus.done, cmd.done) : _show(VoiceStatus.failed, problem);
   }
 
-  void _show(VoiceStatus st, String text, {bool speak = true}) {
+  void _show(VoiceStatus st, String text, {bool speak = true, VoiceFix fix = VoiceFix.none}) {
     if (_disposed) return;
     status = st;
     message = text;
+    this.fix = fix;
     notifyListeners();
     if (speak) _tts.speak(text).ignore();
     _clear?.cancel();
-    _clear = Timer(const Duration(seconds: 8), () {
+    // Con un arreglo para ofrecer, el aviso se queda más: hay que leerlo y tocar el botón.
+    _clear = Timer(Duration(seconds: fix == VoiceFix.none ? 8 : 30), () {
       if (listening || status == VoiceStatus.working) return;
       status = VoiceStatus.idle;
       notifyListeners();

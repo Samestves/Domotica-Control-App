@@ -20,7 +20,7 @@ class VoiceBar extends StatelessWidget {
     return ListenableBuilder(
       listenable: voice,
       builder: (context, _) => Row(children: [
-        Expanded(child: _Status(voice: voice, connected: session.connected)),
+        Expanded(child: _Status(voice: voice, session: session)),
         const SizedBox(width: 14),
         MicButton(
           listening: voice.listening,
@@ -38,12 +38,13 @@ class VoiceBar extends StatelessWidget {
 
 class _Status extends StatelessWidget {
   final VoiceController voice;
-  final bool connected;
-  const _Status({required this.voice, required this.connected});
+  final Session session;
+  const _Status({required this.voice, required this.session});
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
+    final connected = session.connected;
     final heard = voice.heard.isEmpty ? null : '«${voice.heard}»';
     final (IconData? icon, Color color, String label, String? detail) = switch (voice.status) {
       VoiceStatus.idle => (null, c.text2, connected ? 'Toca y habla' : 'Conecta la casa para usar la voz', connected ? '«Enciende la luz de la cocina»' : null),
@@ -75,8 +76,69 @@ class _Status extends StatelessWidget {
               const SizedBox(height: 4),
               Text(detail, style: T.small.copyWith(color: c.text2), maxLines: 2),
             ],
+            // Sin internet la voz no entiende: se puede descargar el español o escribir la orden.
+            if (voice.status == VoiceStatus.failed && voice.fix == VoiceFix.spanish) ...[
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                PillButton('Descargar español', small: true, kind: PillKind.secondary, icon: Ic.download, onTap: voice.downloadSpanish),
+                PillButton('Escribir la orden',
+                    small: true, kind: PillKind.secondary, icon: Ic.edit, onTap: () => typeOrder(context, session, voice)),
+              ]),
+            ],
           ]),
         ),
+      ]),
+    );
+  }
+}
+
+/// Escribir la orden en vez de decirla (cuando la voz no puede entender). La entiende igual que si la dijeras.
+Future<void> typeOrder(BuildContext context, Session session, VoiceController voice) async {
+  final phrase = await showAppSheet<String>(context, (_) => const _TypeSheet());
+  if (phrase != null && phrase.trim().isNotEmpty) voice.handle(session, phrase.trim());
+}
+
+class _TypeSheet extends StatefulWidget {
+  const _TypeSheet();
+
+  @override
+  State<_TypeSheet> createState() => _TypeSheetState();
+}
+
+class _TypeSheetState extends State<_TypeSheet> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _send() => Navigator.pop(context, _ctrl.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4),
+          child: SheetHeader(eyebrow: 'Orden', title: 'Escríbela', detail: 'Como la dirías: «abre el portón», «buenas noches».'),
+        ),
+        const SizedBox(height: 18),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextField(
+            controller: _ctrl,
+            autofocus: true,
+            style: T.body,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(hintText: 'Enciende la luz de la sala'),
+            onSubmitted: (_) => _send(),
+          ),
+        ),
+        const SizedBox(height: 18),
+        PillButton('Enviar', expand: true, icon: Ic.send, onTap: _send),
       ]),
     );
   }

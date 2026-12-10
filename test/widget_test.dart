@@ -1245,7 +1245,7 @@ class _SlowLink extends DeviceLink {
   Future<void> sendLine(String line) async {}
 }
 
-/// Una placa que nunca contesta, como un módulo HM-10 con otro programa.
+/// Una placa que nunca contesta, como un ESP32 con otro programa.
 class _SilentLink extends DeviceLink {
   @override
   Future<void> connect() async => setState(LinkState.connected);

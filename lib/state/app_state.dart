@@ -790,8 +790,25 @@ class AppState extends ChangeNotifier {
     await prefs.setString(_key, jsonEncode([...devices.map((d) => d.toJson()), ..._unreadable]));
   }
 
-  Future<void> add(SavedDevice d) async {
+  /// Una conexión para una placa que todavía no está guardada (mientras se agrega). Si después se guarda con
+  /// [add], queda como su conexión: el panel abre ya conectado, sin volver a conectar.
+  Session trialSession(SavedDevice d) => Session(d, linkFor: linkFor, onDeviceChanged: save);
+
+  /// [name] si ningún dispositivo se llama así; si no, «[name] 2», «[name] 3»…
+  String freeName(String name) {
+    final used = {for (final d in devices) d.name.toLowerCase()};
+    if (!used.contains(name.toLowerCase())) return name;
+    var n = 2;
+    while (used.contains('$name $n'.toLowerCase())) {
+      n++;
+    }
+    return '$name $n';
+  }
+
+  /// Guarda un dispositivo nuevo. [session]: su conexión ya abierta (ver [trialSession]).
+  Future<void> add(SavedDevice d, {Session? session}) async {
     devices.add(d);
+    if (session != null) _sessions[d.id] = session..addListener(notifyListeners);
     await save();
     notifyListeners();
   }

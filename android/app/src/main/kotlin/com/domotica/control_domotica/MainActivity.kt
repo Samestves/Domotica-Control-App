@@ -59,6 +59,7 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "usarWifi" -> result.success(usarWifi())
                 "permisoWifi" -> pedirPermisoWifi(result)
+                "tienePermisoWifi" -> result.success(tienePermisoWifi())
                 "redesWifi" -> buscarRedes(result)
                 "conectarRed" -> conectarRed(call.argument<String>("ssid") ?: "", call.argument<String>("clave") ?: "", result)
                 "redPlaca" -> result.success(ssidPlaca)
@@ -111,6 +112,17 @@ class MainActivity : FlutterActivity() {
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        // La voz: si hay internet y descargar el español para usarla sin internet (ver Voz.kt).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "control_domotica/voz").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "hayInternet" -> result.success(Voz.hayInternet(this))
+                "descargarIdioma" -> {
+                    Voz.descargar(this, call.argument<String>("idioma") ?: "es-US", handler)
                     result.success(null)
                 }
                 else -> result.notImplemented()

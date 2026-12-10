@@ -3,9 +3,13 @@
 //   flutter test tool/capturas/pantallas_test.dart
 //
 // Guarda los PNG en build/capturas/. No es parte de las pruebas normales (vive fuera de test/).
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:control_domotica/core/board_finder.dart';
+import 'package:control_domotica/core/link.dart';
+import 'package:control_domotica/core/wifi_net.dart';
 import 'package:control_domotica/main.dart';
 import 'package:control_domotica/models/device.dart';
 import 'package:control_domotica/state/app_state.dart';
@@ -48,11 +52,12 @@ Future<void> _snap(WidgetTester t, String name) async {
   });
 }
 
-Future<AppState> _app(WidgetTester t, {ThemeMode theme = ThemeMode.dark, Widget home = const HomeScreen()}) async {
+Future<AppState> _app(WidgetTester t,
+    {ThemeMode theme = ThemeMode.dark, Widget home = const HomeScreen(), DeviceLink Function(SavedDevice)? linkFor}) async {
   // Es una prueba, aunque viva fuera de test/ para no correr con las demás.
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({'novedades_vistas': 999});
-  final app = AppState();
+  final app = AppState(linkFor: linkFor);
   await app.load();
   await t.pumpWidget(RepaintBoundary(key: _shot, child: ControlApp(state: app, home: home, forceTheme: theme)));
   await t.pump(const Duration(milliseconds: 300));
@@ -178,12 +183,86 @@ void main() {
       });
     }
 
+    // Agregar: buscando, lo que encontró, conectando, lista y sin encontrar nada.
+    const casa = Sighting('AA', 'Casa Domotica', rssi: -52, ours: true);
+    const robot = Sighting('BB', 'Carrito 4x4', rssi: -71, ours: true);
     testWidgets('agregar $tag', (t) async {
       await _phone(t);
-      final app = await _app(t, theme: theme, home: const AddDeviceScreen());
-      await t.pump(const Duration(seconds: 1));
-      await _snap(t, '08-agregar-$tag');
+      var app = await _app(t, theme: theme, home: AddDeviceScreen(radar: _ShotRadar(const [])));
+      await t.pump(const Duration(milliseconds: 900));
+      await _snap(t, '08a-agregar-buscando-$tag');
+      await _end(t, app);
+
+      app = await _app(t,
+          theme: theme, home: AddDeviceScreen(radar: _ShotRadar(const [casa, robot], nets: const [WifiNetwork('Carrito 4x4', level: -48)])));
+      await t.pump(const Duration(milliseconds: 900));
+      await _snap(t, '08b-agregar-encontro-$tag');
+      await _end(t, app);
+
+      app = await _app(t, theme: theme, home: AddDeviceScreen(radar: _ShotRadar(const [casa])), linkFor: (_) => _QuietLink());
+      await t.pump(const Duration(milliseconds: 600));
+      await t.tap(find.bySemanticsLabel('Conectar'));
+      await t.pump(const Duration(milliseconds: 900));
+      await _snap(t, '08c-agregar-conectando-$tag');
+      await _end(t, app);
+
+      app = await _app(t, theme: theme, home: AddDeviceScreen(radar: _ShotRadar(const [casa])), linkFor: (_) => _OkLink());
+      await t.pump(const Duration(milliseconds: 600));
+      await t.tap(find.bySemanticsLabel('Conectar'));
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(milliseconds: 500));
+      await _snap(t, '08d-agregar-lista-$tag');
+      await _end(t, app);
+
+      app = await _app(t, theme: theme, home: AddDeviceScreen(radar: _ShotRadar(const [], ends: true)));
+      await t.pump(const Duration(milliseconds: 900));
+      await _snap(t, '08e-agregar-no-encontro-$tag');
       await _end(t, app);
     });
+  }
+}
+
+/// Lo que «ve» el teléfono en las capturas: [found] enseguida. Sin temporizadores, para que la prueba cierre limpia.
+class _ShotRadar implements Radar {
+  final List<Sighting> found;
+  final List<WifiNetwork>? nets;
+  final bool ends;
+  _ShotRadar(this.found, {this.nets, this.ends = false});
+
+  @override
+  Stream<List<Sighting>> bluetooth(Duration time) {
+    final c = StreamController<List<Sighting>>()..add(found);
+    if (ends) c.close();
+    return c.stream;
+  }
+
+  @override
+  Future<List<WifiNetwork>?> wifi({bool ask = false}) async => nets;
+}
+
+/// Una placa que está conectando y no termina (para la captura de «Conectando»).
+class _QuietLink extends DeviceLink {
+  @override
+  Future<void> connect() async => setState(LinkState.connecting);
+
+  @override
+  Future<void> disconnect() async => setState(LinkState.disconnected);
+
+  @override
+  Future<void> sendLine(String line) async {}
+}
+
+/// Una placa que contesta enseguida.
+class _OkLink extends DeviceLink {
+  @override
+  Future<void> connect() async => setState(LinkState.connected);
+
+  @override
+  Future<void> disconnect() async => setState(LinkState.disconnected);
+
+  @override
+  Future<void> sendLine(String line) async {
+    if (line == 'PING') emitLine('PONG');
+    if (line.startsWith('AUTH')) emitLine('AUTH:OK');
   }
 }

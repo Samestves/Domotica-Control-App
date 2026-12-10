@@ -18,7 +18,10 @@
 #>
 param(
   [string] $Notas = '',
-  [switch] $Publicar
+  [switch] $Publicar,
+  # Versión de prueba (pre-release): se puede bajar desde GitHub, pero la app no la ofrece a los teléfonos del
+  # equipo (busca /releases/latest) hasta marcarla como definitiva:  gh release edit <tag> --prerelease=false --latest
+  [switch] $Prueba
 )
 $ErrorActionPreference = 'Stop'
 Set-Location (Resolve-Path (Join-Path $PSScriptRoot '..'))
@@ -79,7 +82,8 @@ $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
 $portable = Join-Path $env:LOCALAPPDATA 'Programs\gh\bin\gh.exe'
 if (-not $gh -and (Test-Path $portable)) { $gh = $portable }
 if ($Publicar -and $gh) {
-  $code = Run-Native { & $gh release create $tag $arm64 $arm --repo $repo --title "Alpha $version" --notes $Notas | Out-Host }
+  $extra = if ($Prueba) { @('--prerelease') } else { @() }
+  $code = Run-Native { & $gh release create $tag $arm64 $arm --repo $repo --title "Alpha $version" --notes $Notas @extra | Out-Host }
   if ($code -ne 0) { throw 'GitHub no aceptó la Release. Revisa que hayas iniciado sesión con: gh auth login' }
   Write-Host "Publicada: https://github.com/$repo/releases/tag/$tag"
   return

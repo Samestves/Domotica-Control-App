@@ -6,15 +6,11 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import 'link.dart';
 import 'protocol.dart';
 
-/// Servicios BLE tipo «puerto serie» que entendemos.
+/// El servicio BLE tipo «puerto serie» de nuestro programa del ESP32 (Nordic UART Service).
 class BleUuids {
-  // Nordic UART Service: el que usa nuestro programa del ESP32.
   static const nus = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
   static const nusRx = '6e400002-b5a3-f393-e0a9-e50e24dcca9e'; // la app escribe aquí
   static const nusTx = '6e400003-b5a3-f393-e0a9-e50e24dcca9e'; // la placa notifica aquí
-  // Módulos HM-10 (para Arduino Uno): un solo canal para leer y escribir.
-  static const hm10 = '0000ffe0-0000-1000-8000-00805f9b34fb';
-  static const hm10Char = '0000ffe1-0000-1000-8000-00805f9b34fb';
 }
 
 class BleLink extends DeviceLink {
@@ -58,10 +54,6 @@ class BleLink extends DeviceLink {
           final cu = c.characteristicUuid.str128.toLowerCase();
           if (su == BleUuids.nus && cu == BleUuids.nusRx) rx = c;
           if (su == BleUuids.nus && cu == BleUuids.nusTx) tx = c;
-          if (su == BleUuids.hm10 && cu == BleUuids.hm10Char) {
-            rx ??= c;
-            tx ??= c;
-          }
         }
       }
       if (rx == null || tx == null) {

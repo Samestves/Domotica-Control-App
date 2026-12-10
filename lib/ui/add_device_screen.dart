@@ -1,716 +1,507 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_blue_plus/flutter_blue_plus.dart';
+import 'package:flutter/services.dart';
 
-import '../core/ble_link.dart';
-import '../core/link.dart';
-import '../core/wifi_link.dart';
+import '../core/board_finder.dart';
 import '../core/wifi_net.dart';
 import '../main.dart';
 import '../models/device.dart';
+import '../state/pairing.dart';
+import 'home_screen.dart';
 import 'theme.dart';
-import 'widgets/app_scaffold.dart';
 import 'widgets/kit.dart';
+import 'widgets/search_trace.dart';
 
+/// Agregar una placa sin elegir nada: la pantalla busca sola por Bluetooth y Wi-Fi, muestra la casa o el robot
+/// que encontró, lo conecta con un toque y abre su panel. El nombre, el panel y la forma de conectar salen solos.
+///
+/// Sin la placa a mano: «Probar la demo». Una placa en otra red Wi-Fi: «Escribir la dirección IP».
 class AddDeviceScreen extends StatefulWidget {
-  const AddDeviceScreen({super.key});
+  /// Las pruebas pasan un radar falso; si no, el Bluetooth y el Wi-Fi del teléfono.
+  final Radar? radar;
+  const AddDeviceScreen({super.key, this.radar});
 
   @override
   State<AddDeviceScreen> createState() => _AddDeviceScreenState();
 }
 
 class _AddDeviceScreenState extends State<AddDeviceScreen> {
-  static const _esp32 = 'ESP32', _hm10 = 'Arduino + HM-10';
+  late final _finder = BoardFinder(radar: widget.radar)..addListener(_refresh);
+  Pairing? _pairing;
 
-  /// IP del ESP32 cuando crea su propia red Wi-Fi.
-  static const _ownIp = WifiNet.boardIp;
+  /// Tiempo para ver el visto antes de abrir el panel.
+  static const _celebrate = Duration(milliseconds: 1100);
 
-  final _name = TextEditingController();
-  final _ip = TextEditingController(text: _ownIp);
-  final _port = TextEditingController(text: '3333');
-  Profile _profile = Profile.casa;
-  Transport _transport = Transport.ble;
-  String _board = _esp32;
-
-  // Bluetooth: arriba las placas que hablan nuestro idioma; el resto (teléfonos, relojes...) queda escondido.
-  List<ScanResult> _boards = [], _others = [];
-  bool _showOthers = false;
-  ScanResult? _picked;
-  bool _scanning = false;
-  String? _scanError;
-
-  /// Qué botón ofrecer cuando la búsqueda por Bluetooth falla (activar ubicación, ir a permisos).
-  _BleFix? _bleFix;
-
-  /// Ya se guardó (evita guardar dos veces con un doble toque).
-  bool _saving = false, _saved = false;
-  StreamSubscription? _resSub, _scanSub;
-
-  // Wi-Fi: redes cercanas de verdad y la red de la placa a la que se unió la app.
-  List<WifiNetwork> _nets = [];
-  bool _netScanning = false, _showOtherNets = false, _showManual = false;
-  WifiProblem? _netProblem;
-  String? _joined, _joinedPass, _joining;
-  PillState _test = PillState.idle;
-  String? _testMsg;
+  @override
+  void initState() {
+    super.initState();
+    _finder.start();
+  }
 
   @override
   void dispose() {
-    _resSub?.cancel();
-    _scanSub?.cancel();
-    FlutterBluePlus.stopScan();
-    _name.dispose();
-    _ip.dispose();
-    _port.dispose();
-    // Se unió a la red de una placa y salió sin guardar: el teléfono vuelve a su Wi-Fi de siempre.
-    if (_joined != null && !_saved) WifiNet.releaseIfUnused();
+    _finder.dispose();
+    _pairing?.dispose();
     super.dispose();
   }
 
-  Future<void> _scan() async {
-    setState(() {
-      _scanError = null;
-      _bleFix = null;
-      _boards = [];
-      _others = [];
-      _picked = null;
-    });
-    try {
-      if (await FlutterBluePlus.isSupported == false) {
-        if (mounted) setState(() => _scanError = 'Este teléfono no tiene Bluetooth LE.');
-        return;
-      }
-      if (FlutterBluePlus.adapterStateNow != BluetoothAdapterState.on) {
-        await FlutterBluePlus.turnOn();
-      }
-      _resSub ??= FlutterBluePlus.scanResults.listen((r) {
-        if (!mounted) return;
-        final named = r.where((x) => _nameOf(x).isNotEmpty).toList()..sort((a, b) => b.rssi.compareTo(a.rssi));
-        setState(() {
-          _boards = named.where(_isBoard).toList();
-          _others = named.where((x) => !_isBoard(x)).toList();
-        });
-      });
-      _scanSub ??= FlutterBluePlus.isScanning.listen((v) {
-        if (mounted) setState(() => _scanning = v);
-      });
-      await FlutterBluePlus.startScan(timeout: const Duration(seconds: 8));
-    } catch (e) {
-      if (!mounted) return;
-      final why = e.toString().toLowerCase();
-      setState(() {
-        if (why.contains('location')) {
-          // Android 11 o más viejo: sin la ubicación encendida no deja buscar por Bluetooth.
-          _scanError = 'Activa la ubicación del teléfono: Android la pide para buscar por Bluetooth.';
-          _bleFix = _BleFix.location;
-        } else if (why.contains('permission')) {
-          _scanError = 'Falta el permiso de Bluetooth (dispositivos cercanos). Dalo en los ajustes de la app.';
-          _bleFix = _BleFix.permission;
-        } else {
-          _scanError = 'No se pudo buscar. Activa el Bluetooth y acepta los permisos.';
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  void _connect(FoundBoard b, Transport via) {
+    final app = AppScope.read(context);
+    _pair(b.toDevice(via: via, name: app.freeName(b.profile.label)));
+  }
+
+  void _pair(SavedDevice d) {
+    _finder.stop();
+    _pairing?.dispose();
+    final p = Pairing(AppScope.read(context), d)..addListener(_onPairing);
+    setState(() => _pairing = p);
+    p.start();
+  }
+
+  void _onPairing() {
+    final p = _pairing;
+    if (p == null || !mounted) return;
+    setState(() {});
+    if (p.step == PairStep.ready) {
+      HapticFeedback.mediumImpact();
+      Timer(_celebrate, () {
+        if (mounted && _pairing == p) {
+          Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => HomeScreen.panelFor(p.device)));
         }
       });
     }
   }
 
-  String _nameOf(ScanResult r) => r.advertisementData.advName.isNotEmpty ? r.advertisementData.advName : r.device.platformName;
-
-  /// Anuncia el servicio de mensajes de nuestro programa (ESP32) o el de un módulo HM-10.
-  static bool _isBoard(ScanResult r) =>
-      r.advertisementData.serviceUuids.map((u) => u.str128.toLowerCase()).any((u) => u == BleUuids.nus || u == BleUuids.hm10);
-
-  /// Nombre si lo dejan vacío: el del tipo de panel.
-  String get _defaultName => _profile == Profile.casa ? 'Casa domótica' : 'Auto Robot';
-
-  /// El nombre es opcional: lo único que hace falta es saber cómo llegar a la placa.
-  bool get _valid {
-    return switch (_transport) {
-      Transport.ble => _picked != null,
-      Transport.wifi => RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(_ip.text.trim()) && int.tryParse(_port.text) != null,
-      Transport.demo => true,
-    };
+  void _searchAgain({bool askWifi = false}) {
+    _pairing?.dispose();
+    setState(() => _pairing = null);
+    _finder.start(askWifi: askWifi);
   }
 
-  Future<void> _save() async {
-    if (_saving) return;
-    _saving = true;
-    final d = SavedDevice(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
-      name: _name.text.trim().isEmpty ? _defaultName : _name.text.trim(),
-      profile: _profile,
-      transport: _transport,
-      board: _transport == Transport.demo ? 'Demo' : _board,
-      address: switch (_transport) {
-        Transport.ble => _picked!.device.remoteId.str,
-        Transport.wifi => _ip.text.trim(),
-        Transport.demo => '',
-      },
-      port: int.tryParse(_port.text) ?? 3333,
-      ssid: _transport == Transport.wifi && _ip.text.trim() == _ownIp ? _joined : null,
-      wifiPass: _transport == Transport.wifi && _ip.text.trim() == _ownIp ? _joinedPass : null,
-    );
-    await AppScope.read(context).add(d);
-    _saved = true;
-    if (mounted) Navigator.pop(context);
+  Future<void> _demo() async {
+    final profile = await showAppSheet<Profile>(context, (_) => const _DemoSheet());
+    if (profile == null || !mounted) return;
+    final name = AppScope.read(context).freeName('${profile == Profile.casa ? 'Casa' : 'Auto Robot'} (demo)');
+    _pair(SavedDevice(id: DateTime.now().microsecondsSinceEpoch.toString(), name: name, profile: profile, transport: Transport.demo));
+  }
+
+  Future<void> _manual() async {
+    final d = await showAppSheet<SavedDevice>(context, (_) => const _ManualSheet());
+    if (d == null || !mounted) return;
+    d.name = AppScope.read(context).freeName(d.name);
+    _pair(d);
+  }
+
+  // ---------- Lo que se muestra en cada momento ----------
+
+  TraceMode get _mode => switch (_pairing?.step) {
+        PairStep.connecting => TraceMode.connect,
+        PairStep.ready => TraceMode.done,
+        PairStep.failed => TraceMode.rest,
+        null => _finder.searching || _finder.boards.isNotEmpty ? TraceMode.search : TraceMode.rest,
+      };
+
+  (String, String) get _heading {
+    final p = _pairing;
+    if (p != null) {
+      final name = p.device.name;
+      return switch (p.step) {
+        PairStep.connecting => (
+            'Conectando',
+            switch (p.device.transport) {
+              Transport.wifi when p.device.ssid != null =>
+                'Android va a preguntar si te unes a la red «${p.device.ssid}». Toca «Conectar».',
+              Transport.wifi => 'Con $name, por Wi-Fi.',
+              Transport.ble => 'Con $name, por Bluetooth.',
+              Transport.demo => 'Con $name, una placa simulada en el teléfono.',
+            }
+          ),
+        PairStep.ready => ('¡Lista!', 'Abriendo $name…'),
+        PairStep.failed => ('No se pudo conectar', p.problem ?? 'La placa no contestó.'),
+      };
+    }
+    final f = _finder;
+    final n = f.boards.length;
+    if (n > 0) return n == 1 ? ('La encontré', 'Conéctala con un toque.') : ('Encontré $n placas', 'Toca «Conectar» en la que quieras usar.');
+    if (f.searching) return ('Buscando…', 'Enciende la casa o el robot y déjalo cerca del teléfono.');
+    if (f.problem != null) return ('No puedo buscar', f.problem!.message);
+    return ('No encontré ninguna placa', 'Revisa esto y busca otra vez:');
   }
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    return AppScaffold(
-      title: 'Nuevo dispositivo',
-      bottomBar: PillButton('Guardar dispositivo', expand: true, onTap: _valid ? _save : null),
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          sliver: SliverList.list(children: [
-            const SectionHeader('Panel'),
-            Segmented<Profile>(
-              value: _profile,
-              items: const {Profile.casa: 'Casa', Profile.carro: 'Auto Robot'},
-              icons: const {Profile.casa: Ic.house, Profile.carro: Ic.car},
-              onChanged: (v) => setState(() => _profile = v),
+    final (title, detail) = _heading;
+    final searching = _pairing == null;
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: RoundButton(icon: Ic.back, tooltip: 'Volver', onTap: () => Navigator.maybePop(context)),
             ),
-            const SectionHeader('Placa'),
-            Segmented<String>(
-              value: _board,
-              items: const {_esp32: _esp32, _hm10: _hm10},
-              onChanged: (v) => setState(() {
-                _board = v;
-                if (v != _esp32 && _transport == Transport.wifi) _transport = Transport.ble;
-              }),
-            ),
-            const SectionHeader('Conexión'),
-            Segmented<Transport>(
-              value: _transport,
-              items: {
-                Transport.ble: 'Bluetooth',
-                if (_board == _esp32) Transport.wifi: 'Wi-Fi',
-                Transport.demo: 'Demo',
-              },
-              icons: const {Transport.ble: Ic.bluetooth, Transport.wifi: Ic.wifi, Transport.demo: Ic.demo},
-              onChanged: (v) {
-                setState(() => _transport = v);
-                if (v == Transport.wifi && _nets.isEmpty && !_netScanning) _scanWifi();
-              },
-            ),
-            ...switch (_transport) {
-              Transport.ble => _bleSection(c),
-              Transport.wifi => _wifiSection(c),
-              Transport.demo => [
-                  const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text('Una placa simulada dentro del teléfono. Sirve para probar y mostrar los paneles sin hardware.',
-                        style: T.small.copyWith(color: c.text2)),
-                  ),
+            const SizedBox(height: 28),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              transitionBuilder: (child, a) => FadeTransition(
+                opacity: a,
+                child: SlideTransition(position: Tween(begin: const Offset(0, .08), end: Offset.zero).animate(a), child: child),
+              ),
+              layoutBuilder: (current, previous) => Stack(alignment: Alignment.topLeft, children: [...previous, ?current]),
+              child: Column(
+                key: ValueKey(title),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: T.display),
+                  const SizedBox(height: 10),
+                  Text(detail, style: T.body.copyWith(color: c.text2)),
                 ],
-            },
-            // Al final: casi siempre ya viene escrito con el nombre de la placa elegida.
-            const SectionHeader('Nombre'),
-            Panel(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: TextField(
-                controller: _name,
-                style: T.body,
-                decoration: InputDecoration(hintText: _defaultName),
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => setState(() {}),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-              child: Text('Opcional. Si lo dejas vacío, se llama «$_defaultName».', style: T.small.copyWith(color: c.text2)),
-            ),
-          ]),
-        ),
-      ],
-    );
-  }
-
-  List<Widget> _bleSection(Palette c) => [
-        SectionHeader(
-          'Placas cercanas',
-          trailing: Tap(
-            onTap: _scanning ? FlutterBluePlus.stopScan : _scan,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (_scanning)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.4, color: c.text)),
-                ),
-              Eyebrow(_scanning ? 'Detener' : 'Buscar', color: c.text),
-            ]),
-          ),
-        ),
-        if (_bleFix != null) ...[
-          PillButton(
-            _bleFix == _BleFix.location ? 'Activar ubicación' : 'Abrir ajustes de la app',
-            small: true,
-            kind: PillKind.secondary,
-            onTap: _bleFix == _BleFix.location ? WifiNet.openLocationSettings : WifiNet.openAppSettings,
-          ),
-          const SizedBox(height: 12),
-        ],
-        RowGroup(
-          footer: _scanError ?? _bleHint,
-          children: [
-            if (_boards.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 26),
-                child: Column(children: [
-                  Icon(Ic.bluetooth, color: c.text3, size: 30),
-                  const SizedBox(height: 8),
-                  Eyebrow(_scanning ? 'Buscando…' : 'Ninguna placa todavía', color: c.text3),
-                ]),
-              ),
-            for (final r in _boards) _row(r, board: true),
-          ],
-        ),
-        if (_others.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          RowGroup(children: [
-            ListRow(
-              title: 'Otros dispositivos (${_others.length})',
-              onTap: () => setState(() => _showOthers = !_showOthers),
-              trailing: AnimatedRotation(
-                turns: _showOthers ? 0.5 : 0,
-                duration: const Duration(milliseconds: 200),
-                child: Icon(Ic.chevronDown, size: 18, color: c.text3),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) => Center(child: SearchTrace(mode: _mode, size: (box.maxHeight * .8).clamp(120.0, 260.0))),
               ),
             ),
-            if (_showOthers) for (final r in _others) _row(r, board: false),
-          ]),
-        ],
-      ];
-
-  String? get _bleHint {
-    if (_boards.isNotEmpty) return null;
-    if (_scanning) return 'Buscando placas con nuestro programa…';
-    if (_others.isNotEmpty) return 'No apareció ninguna placa. ¿Está encendida, cerca y con nuestro programa cargado?';
-    return 'Toca «Buscar» con la placa encendida y cerca del teléfono.';
-  }
-
-  Widget _row(ScanResult r, {required bool board}) => _BoardRow(
-        name: _nameOf(r),
-        id: r.device.remoteId.str,
-        rssi: r.rssi,
-        board: board,
-        selected: _picked?.device.remoteId == r.device.remoteId,
-        onTap: () => setState(() {
-          _picked = r;
-          if (_name.text.trim().isEmpty) _name.text = _niceName(_nameOf(r));
-          // El programa del carrito se anuncia como «Carrito 4x4»: se abre con el panel de manejo.
-          if (_nameOf(r).toLowerCase().contains('carrito')) _profile = Profile.carro;
-        }),
-      );
-
-  /// «Casa Domotica» → «Casa Domótica»: la placa no lleva tildes en su nombre Bluetooth.
-  static String _niceName(String n) => n == 'Casa Domotica' ? 'Casa Domótica' : n;
-
-  // ---------- Wi-Fi ----------
-
-  Future<void> _scanWifi() async {
-    setState(() {
-      _netScanning = true;
-      _netProblem = null;
-    });
-    try {
-      final nets = await WifiNet.scan();
-      final joined = await WifiNet.joined();
-      if (!mounted) return;
-      setState(() {
-        _nets = nets;
-        _joined = joined ?? _joined;
-      });
-    } on WifiProblem catch (e) {
-      if (mounted) setState(() => _netProblem = e);
-    } finally {
-      if (mounted) setState(() => _netScanning = false);
-    }
-  }
-
-  /// Une el teléfono a la red de la placa, con su contraseña.
-  Future<void> _join(WifiNetwork n) async {
-    final pass = n.secure ? await _askPassword(n.ssid) : '';
-    if (pass == null || !mounted) return;
-    setState(() {
-      _joining = n.ssid;
-      _netProblem = null;
-      _test = PillState.idle;
-      _testMsg = null;
-    });
-    try {
-      await WifiNet.connect(n.ssid, pass);
-      if (!mounted) return;
-      setState(() {
-        _joined = n.ssid;
-        _joinedPass = pass;
-        _ip.text = _ownIp;
-        _port.text = '${WifiNet.boardPort}';
-        if (_name.text.trim().isEmpty) _name.text = _niceName(n.ssid);
-        if (n.ssid.toLowerCase().contains('carrito')) _profile = Profile.carro;
-      });
-      _testBoard();
-    } on WifiProblem catch (e) {
-      if (mounted) setState(() => _netProblem = e);
-    } finally {
-      if (mounted) setState(() => _joining = null);
-    }
-  }
-
-  Future<void> _leave() async {
-    await WifiNet.release();
-    if (!mounted) return;
-    setState(() {
-      _joined = null;
-      _test = PillState.idle;
-      _testMsg = null;
-    });
-  }
-
-  Future<String?> _askPassword(String ssid) => showAppSheet<String>(context, (_) => _PasswordSheet(ssid: ssid));
-
-  /// Prueba que la placa conteste en la IP y el puerto escritos.
-  Future<void> _testBoard() async {
-    setState(() {
-      _test = PillState.busy;
-      _testMsg = null;
-    });
-    final link = WifiLink(_ip.text.trim(), int.tryParse(_port.text) ?? WifiNet.boardPort, ssid: _joined, password: _joinedPass);
-    final heard = Completer<bool>();
-    final sub = link.lines.listen((_) {
-      if (!heard.isCompleted) heard.complete(true);
-    });
-    await link.connect();
-    var ok = false;
-    String? why = link.lastError;
-    if (link.state == LinkState.connected) {
-      ok = await heard.future.timeout(const Duration(seconds: 3), onTimeout: () => false);
-      if (!ok) why = 'Se abrió la conexión, pero la placa no contestó. ¿Tiene cargado nuestro programa?';
-    }
-    await sub.cancel();
-    await link.dispose();
-    if (!mounted) return;
-    setState(() {
-      _test = ok ? PillState.done : PillState.failed;
-      _testMsg = ok ? 'La placa respondió. Ya puedes guardarla.' : (why ?? 'La placa no respondió.');
-    });
-  }
-
-  List<Widget> _wifiSection(Palette c) {
-    final boards = _nets.where((n) => n.isBoard).toList();
-    final others = _nets.where((n) => !n.isBoard).toList();
-    final p = _netProblem;
-    return [
-      SectionHeader(
-        'Redes cercanas',
-        trailing: Tap(
-          onTap: _netScanning ? null : _scanWifi,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (_netScanning)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.4, color: c.text)),
-              ),
-            Eyebrow(_netScanning ? 'Buscando' : 'Buscar', color: c.text),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.bottomCenter,
+              child: searching ? _searchActions(c) : _pairActions(),
+            ),
+            if (searching && _finder.boards.isEmpty) ...[const SizedBox(height: 18), _Footer(onDemo: _demo, onManual: _manual)],
           ]),
         ),
       ),
-      if (p != null) ...[
-        Panel(
-          border: c.amber.withValues(alpha: 0.6),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(Ic.warning, color: c.amber, size: 22),
-              const SizedBox(width: 10),
-              Expanded(child: Text(p.message, style: T.small)),
-            ]),
-            if (p.wifiOff || p.noPermission || p.locationOff || p.blocked) ...[
-              const SizedBox(height: 12),
-              PillButton(
-                p.wifiOff
-                    ? 'Activar el Wi-Fi'
-                    : p.locationOff
-                        ? 'Activar ubicación'
-                        : p.blocked
-                            ? 'Abrir ajustes de la app'
-                            : 'Dar permiso',
-                small: true,
-                kind: PillKind.secondary,
-                onTap: p.wifiOff
-                    ? WifiNet.openSettings
-                    : p.locationOff
-                        ? WifiNet.openLocationSettings
-                        : p.blocked
-                            ? WifiNet.openAppSettings
-                            : _scanWifi,
-              ),
-            ],
-          ]),
+    );
+  }
+
+  Widget _searchActions(Palette c) {
+    final f = _finder;
+    if (f.boards.isNotEmpty) {
+      return Column(children: [
+        for (final b in f.boards.take(3))
+          Padding(
+            key: ValueKey(b.bleId ?? b.name),
+            padding: const EdgeInsets.only(top: 10),
+            child: _Appear(child: _FoundCard(board: b, onConnect: (via) => _connect(b, via))),
+          ),
+      ]);
+    }
+    if (f.searching) return const SizedBox(width: double.infinity);
+    final p = f.problem;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (p == null) const _Tips(),
+      const SizedBox(height: 16),
+      if (p?.fix == RadarFix.location || p?.fix == RadarFix.appSettings) ...[
+        PillButton(
+          p!.fix == RadarFix.location ? 'Activar ubicación' : 'Abrir los permisos',
+          expand: true,
+          kind: PillKind.secondary,
+          onTap: p.fix == RadarFix.location ? WifiNet.openLocationSettings : WifiNet.openAppSettings,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
       ],
-      RowGroup(
-        footer: boards.isEmpty && !_netScanning && p == null
-            ? 'No aparece la red de la placa. Enciende el ESP32: su red se llama «${WifiNet.boardSsid}».'
-            : null,
-        children: [
-          if (boards.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Column(children: [
-                Icon(Ic.wifi, color: c.text3, size: 30),
-                const SizedBox(height: 8),
-                Eyebrow(_netScanning ? 'Buscando redes…' : 'Ninguna placa a la vista', color: c.text3),
+      PillButton('Buscar otra vez', expand: true, icon: Ic.sync, onTap: _searchAgain),
+      if (p == null && !f.lookedAtWifi) ...[
+        const SizedBox(height: 10),
+        PillButton('Buscar también por Wi-Fi', expand: true, kind: PillKind.secondary, icon: Ic.wifi,
+            onTap: () => _searchAgain(askWifi: true)),
+      ],
+    ]);
+  }
+
+  Widget _pairActions() {
+    final p = _pairing!;
+    if (p.step != PairStep.failed) return const SizedBox(width: double.infinity, height: 46);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      PillButton('Intentar otra vez', expand: true, icon: Ic.sync, onTap: p.start),
+      const SizedBox(height: 10),
+      PillButton('Volver a buscar', expand: true, kind: PillKind.secondary, onTap: _searchAgain),
+    ]);
+  }
+}
+
+/// Una placa encontrada: qué es, cómo se ve y el botón para conectarla.
+class _FoundCard extends StatelessWidget {
+  final FoundBoard board;
+  final void Function(Transport via) onConnect;
+  const _FoundCard({required this.board, required this.onConnect});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    final ways = [if (board.viaBle) 'Bluetooth', if (board.viaWifi) 'Wi-Fi'].join(' y ');
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: c.surface2, border: Border.all(color: c.line2)),
+            child: Icon(board.profile == Profile.casa ? Ic.house : Ic.car, size: 26, color: c.text),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(board.profile.label, style: T.heading),
+              const SizedBox(height: 4),
+              Row(children: [
+                SignalBars(board.bars),
+                const SizedBox(width: 8),
+                Flexible(child: Text(ways, style: T.small.copyWith(color: c.text2))),
+              ]),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          PillButton('Conectar', small: true, onTap: () => onConnect(board.bestWay)),
+        ]),
+        if (board.viaBle && board.viaWifi)
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: _TextLink('o conectar por Wi-Fi', onTap: () => onConnect(Transport.wifi)),
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Qué revisar cuando no aparece ninguna placa.
+class _Tips extends StatelessWidget {
+  const _Tips();
+
+  static const _all = [
+    (Ic.lightOn, 'Que esté encendida', 'La lucecita del ESP32 prendida, con su cable o su batería.'),
+    (Ic.distance, 'Que esté cerca', 'A uno o dos metros del teléfono.'),
+    (Ic.board, 'Que tenga nuestro programa', 'Si es nueva, cárgalo desde el instalador web.'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Column(children: [
+      for (final (icon, title, detail) in _all)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, size: 22, color: c.text2),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: T.callout),
+                const SizedBox(height: 2),
+                Text(detail, style: T.small.copyWith(color: c.text2)),
               ]),
             ),
-          for (final n in boards) _netRow(c, n, board: true),
-        ],
-      ),
-      if (_joined != null) ...[
-        const SizedBox(height: 12),
-        Panel(
-          border: _test == PillState.failed ? c.red.withValues(alpha: 0.6) : c.green.withValues(alpha: 0.6),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              Icon(Ic.checkCircle, color: c.green, size: 22),
-              const SizedBox(width: 10),
-              Expanded(child: Text('Unido a «$_joined». La app habla con la placa por esta red.', style: T.small)),
-            ]),
-            if (_testMsg != null) ...[
-              const SizedBox(height: 10),
-              Text(_testMsg!, style: T.small.copyWith(color: _test == PillState.done ? c.green : c.red)),
-            ],
-            const SizedBox(height: 12),
-            Row(children: [
-              Expanded(
-                child: PillButton(
-                  _test == PillState.busy ? 'Probando' : 'Probar conexión',
-                  small: true,
-                  kind: PillKind.secondary,
-                  expand: true,
-                  state: _test,
-                  onTap: _test == PillState.busy ? null : _testBoard,
-                ),
-              ),
-              const SizedBox(width: 8),
-              PillButton('Salir de la red', small: true, kind: PillKind.secondary, onTap: _leave),
-            ]),
           ]),
         ),
-      ],
-      if (others.isNotEmpty) ...[
-        const SizedBox(height: 14),
-        RowGroup(children: [
-          ListRow(
-            title: 'Otras redes (${others.length})',
-            onTap: () => setState(() => _showOtherNets = !_showOtherNets),
-            trailing: AnimatedRotation(
-              turns: _showOtherNets ? 0.5 : 0,
-              duration: const Duration(milliseconds: 200),
-              child: Icon(Ic.chevronDown, size: 18, color: c.text3),
-            ),
-          ),
-          if (_showOtherNets) for (final n in others) _netRow(c, n, board: false),
-        ]),
-      ],
-      const SizedBox(height: 14),
-      RowGroup(
-        footer: _showManual
-            ? 'Si el ESP32 se unió a otra red (la de la casa o del colegio), escribe la IP que muestra en el Monitor Serie. '
-                'El teléfono debe estar en esa misma red.'
-            : null,
-        children: [
-          ListRow(
-            title: 'Dirección manual',
-            detail: _showManual ? null : 'IP ${_ip.text} · puerto ${_port.text}',
-            onTap: () => setState(() => _showManual = !_showManual),
-            trailing: AnimatedRotation(
-              turns: _showManual ? 0.5 : 0,
-              duration: const Duration(milliseconds: 200),
-              child: Icon(Ic.chevronDown, size: 18, color: c.text3),
-            ),
-          ),
-          if (_showManual) ...[
-            _FieldRow(label: 'IP', controller: _ip, onChanged: () => setState(() {})),
-            _FieldRow(label: 'Puerto', controller: _port, onChanged: () => setState(() {})),
-          ],
-        ],
-      ),
-    ];
-  }
-
-  Widget _netRow(Palette c, WifiNetwork n, {required bool board}) {
-    final joined = _joined == n.ssid;
-    final joining = _joining == n.ssid;
-    return ListRow(
-      icon: Ic.wifi,
-      iconColor: board ? c.text : c.text3,
-      title: n.ssid,
-      detail: board ? 'Red de la placa' : [n.secure ? 'Con contraseña' : 'Abierta', '${n.ghz} GHz'].join(' · '),
-      onTap: board && !joined && _joining == null ? () => _join(n) : null,
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        _SignalBars(n.bars),
-        if (board) ...[
-          const SizedBox(width: 12),
-          joined
-              ? Icon(Ic.checkCircle, color: c.green, size: 22)
-              : PillButton(joining ? 'Uniendo' : 'Unirse',
-                  small: true, state: joining ? PillState.busy : PillState.idle, onTap: _joining == null ? () => _join(n) : null),
-        ],
-      ]),
-    );
+    ]);
   }
 }
 
-/// Un dispositivo encontrado por Bluetooth, con su señal. [board]: tiene nuestro programa.
-class _BoardRow extends StatelessWidget {
-  final String name, id;
-  final int rssi;
-  final bool board;
-  final bool selected;
+/// Abajo, mientras busca: los caminos para quien no tiene la placa a mano o la tiene en otra red.
+class _Footer extends StatelessWidget {
+  final VoidCallback onDemo, onManual;
+  const _Footer({required this.onDemo, required this.onManual});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.c;
+    return Column(children: [
+      Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Text('¿No tienes la placa a mano? ', style: T.small.copyWith(color: c.text2)),
+        _TextLink('Probar la demo', onTap: onDemo),
+      ]),
+      const SizedBox(height: 10),
+      _TextLink('Escribir la dirección IP', onTap: onManual, quiet: true),
+    ]);
+  }
+}
+
+class _TextLink extends StatelessWidget {
+  final String text;
   final VoidCallback onTap;
-  const _BoardRow({required this.name, required this.id, required this.rssi, required this.board, required this.selected, required this.onTap});
+  final bool quiet;
+  const _TextLink(this.text, {required this.onTap, this.quiet = false});
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    final bars = rssi > -60 ? 3 : (rssi > -75 ? 2 : 1);
-    return ListRow(
-      icon: board ? Ic.board : Ic.bluetooth,
-      iconColor: board ? c.text : c.text3,
-      title: name,
-      detail: id,
-      onTap: onTap,
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        _SignalBars(bars),
-        const SizedBox(width: 12),
-        SizedBox(width: 22, child: selected ? Icon(Ic.checkCircle, color: c.green, size: 22) : null),
-      ]),
+    return Semantics(
+      button: true,
+      child: Tap(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+          child: Text(text, style: (quiet ? T.small : T.callout).copyWith(color: quiet ? c.text2 : c.text)),
+        ),
+      ),
     );
   }
 }
 
-class _SignalBars extends StatelessWidget {
-  final int level; // 1 a 3
-  const _SignalBars(this.level);
+/// Entra subiendo y apareciendo (una placa recién encontrada).
+class _Appear extends StatelessWidget {
+  final Widget child;
+  const _Appear({required this.child});
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 420),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 18 * (1 - v)), child: child)),
+        child: child,
+      );
+}
+
+/// De 1 a 3 rayitas de señal.
+class SignalBars extends StatelessWidget {
+  final int level;
+  const SignalBars(this.level, {super.key});
 
   @override
   Widget build(BuildContext context) {
     final c = context.c;
-    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+    return Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
       for (var i = 1; i <= 3; i++)
         Container(
           margin: const EdgeInsets.only(left: 2),
           width: 3,
-          height: 5.0 + i * 4,
+          height: 5.0 + i * 3,
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(1.5), color: i <= level ? c.text : c.line2),
         ),
     ]);
   }
 }
 
-class _FieldRow extends StatelessWidget {
-  final String label;
-  final TextEditingController controller;
-  final VoidCallback onChanged;
-  const _FieldRow({required this.label, required this.controller, required this.onChanged});
+/// «Probar la demo»: la casa o el robot, simulados dentro del teléfono.
+class _DemoSheet extends StatelessWidget {
+  const _DemoSheet();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(children: [
-        SizedBox(width: 80, child: Text(label, style: T.body)),
-        Expanded(
-          child: TextField(
-            controller: controller,
-            textAlign: TextAlign.right,
-            style: T.body.copyWith(color: context.c.text2),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            onChanged: (_) => onChanged(),
+    final c = context.c;
+    Widget option(Profile p, IconData icon, String title, String detail) => Expanded(
+          child: Tap(
+            onTap: () => Navigator.pop(context, p),
+            child: Panel(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(icon, size: 28, color: c.text),
+                const SizedBox(height: 14),
+                Text(title, style: T.heading),
+                const SizedBox(height: 4),
+                Text(detail, style: T.small.copyWith(color: c.text2)),
+              ]),
+            ),
           ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4),
+          child: SheetHeader(title: 'Probar la demo', detail: 'Una placa simulada dentro del teléfono: todo funciona igual, sin hardware.'),
+        ),
+        const SizedBox(height: 18),
+        IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            option(Profile.casa, Ic.house, 'La casa', 'Luces, puertas y alarma'),
+            const SizedBox(width: 10),
+            option(Profile.carro, Ic.car, 'El robot', 'Manejar y escribir'),
+          ]),
         ),
       ]),
     );
   }
 }
 
-enum _BleFix { location, permission }
-
-/// Pide la contraseña de una red. La de la placa viene escrita (es la de fábrica); las demás van ocultas.
-class _PasswordSheet extends StatefulWidget {
-  final String ssid;
-  const _PasswordSheet({required this.ssid});
+/// «Escribir la dirección IP»: una placa que se unió a otra red Wi-Fi (la de la casa o del colegio).
+class _ManualSheet extends StatefulWidget {
+  const _ManualSheet();
 
   @override
-  State<_PasswordSheet> createState() => _PasswordSheetState();
+  State<_ManualSheet> createState() => _ManualSheetState();
 }
 
-class _PasswordSheetState extends State<_PasswordSheet> {
-  late final bool _board = WifiNet.isBoardSsid(widget.ssid);
-  late final _ctrl = TextEditingController(text: _board ? WifiNet.defaultPass(widget.ssid) : '');
-  late bool _hidden = !_board;
-  String? _error;
+class _ManualSheetState extends State<_ManualSheet> {
+  final _ip = TextEditingController();
+  final _port = TextEditingController(text: '${WifiNet.boardPort}');
+  Profile _profile = Profile.casa;
+
+  bool get _valid => RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(_ip.text.trim()) && int.tryParse(_port.text) != null;
 
   @override
   void dispose() {
-    _ctrl.dispose();
+    _ip.dispose();
+    _port.dispose();
     super.dispose();
   }
 
-  void _submit() {
-    final v = _ctrl.text;
-    if (!WifiNet.validPassword(v)) {
-      setState(() => _error = 'De 8 a 63 letras o números, sin tildes ni ñ.');
-      return;
-    }
-    Navigator.pop(context, v);
-  }
+  void _done() => Navigator.pop(
+        context,
+        SavedDevice(
+          id: DateTime.now().microsecondsSinceEpoch.toString(),
+          name: _profile.label,
+          profile: _profile,
+          transport: Transport.wifi,
+          address: _ip.text.trim(),
+          port: int.parse(_port.text),
+        ),
+      );
+
+  Widget _field(String label, TextEditingController ctrl, String hint) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(children: [
+          SizedBox(width: 80, child: Text(label, style: T.body)),
+          Expanded(
+            child: TextField(
+              controller: ctrl,
+              textAlign: TextAlign.right,
+              style: T.body.copyWith(color: context.c.text2),
+              decoration: InputDecoration(hintText: hint),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        ]),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final c = context.c;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(16, 8, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 4),
           child: SheetHeader(
-            eyebrow: 'Red Wi-Fi',
-            title: widget.ssid,
-            detail: _board ? 'Es la red que crea el ESP32. Su contraseña de fábrica ya está escrita.' : 'Escribe la contraseña de esta red.',
+            title: 'Dirección IP',
+            detail: 'Para una placa unida a otra red Wi-Fi. Su IP sale en el Monitor Serie; el teléfono debe estar en esa misma red.',
           ),
         ),
         const SizedBox(height: 18),
-        Panel(
-          padding: const EdgeInsets.only(left: 16, right: 4),
-          child: Row(children: [
-            Expanded(
-              child: TextField(
-                controller: _ctrl,
-                autofocus: !_board,
-                obscureText: _hidden,
-                style: T.body,
-                decoration: const InputDecoration(hintText: 'Contraseña'),
-                onSubmitted: (_) => _submit(),
-              ),
-            ),
-            IconButton(
-              tooltip: _hidden ? 'Mostrar contraseña' : 'Ocultar contraseña',
-              onPressed: () => setState(() => _hidden = !_hidden),
-              icon: Icon(_hidden ? Ic.eye : Ic.eyeOff, size: 20, color: c.text2),
-            ),
-          ]),
+        Segmented<Profile>(
+          value: _profile,
+          items: const {Profile.casa: 'Casa', Profile.carro: 'Auto Robot'},
+          icons: const {Profile.casa: Ic.house, Profile.carro: Ic.car},
+          onChanged: (v) => setState(() => _profile = v),
         ),
-        if (_error != null) ...[
-          const SizedBox(height: 8),
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: Text(_error!, style: T.small.copyWith(color: c.red))),
-        ],
+        const SizedBox(height: 12),
+        RowGroup(children: [_field('IP', _ip, '192.168.1.50'), _field('Puerto', _port, '3333')]),
         const SizedBox(height: 18),
-        PillButton('Unirse', expand: true, onTap: _submit),
+        PillButton('Conectar', expand: true, onTap: _valid ? _done : null),
       ]),
     );
   }
