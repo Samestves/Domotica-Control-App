@@ -246,7 +246,7 @@ class _FoundCard extends StatelessWidget {
           Container(
             width: 52,
             height: 52,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: c.surface2, border: Border.all(color: c.line2)),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: c.fill),
             child: Icon(board.profile == Profile.casa ? Ic.house : Ic.car, size: 26, color: c.text),
           ),
           const SizedBox(width: 14),

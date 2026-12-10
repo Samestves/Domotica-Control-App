@@ -24,7 +24,7 @@ class NewsSheet extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (justUpdated)
-              StatusPill(label: 'Actualizada a $appVersion', color: c.green)
+              StatusLabel(label: 'Actualizada a $appVersion', color: c.green)
             else
               Eyebrow('$appVersion · compilación $appBuild'),
             const SizedBox(height: 8),

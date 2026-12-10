@@ -120,7 +120,7 @@ class _AppScaffoldState extends State<AppScaffold> {
                           opacity: _collapse,
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(widget.title.toUpperCase(), textAlign: TextAlign.center, style: T.button.copyWith(color: c.text), maxLines: 1),
+                            child: Text(widget.title, textAlign: TextAlign.center, style: T.callout.copyWith(color: c.text), maxLines: 1),
                           ),
                         ),
                       ),

@@ -150,7 +150,8 @@ class _TapState extends State<Tap> {
   }
 }
 
-/// Tarjeta plana con borde fino.
+/// Tarjeta plana, sin borde: se distingue del fondo por su color. [border] solo para marcar algo (una alarma, un
+/// error), nunca para decorar.
 class Panel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -158,10 +159,7 @@ class Panel extends StatelessWidget {
   final Color? color;
   final Color? border;
   final double borderWidth;
-
-  /// Resplandor suave (por ejemplo, una luz encendida en modo oscuro).
-  final Color? glow;
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.radius = R.card, this.color, this.border, this.borderWidth = 1, this.glow});
+  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.radius = R.card, this.color, this.border, this.borderWidth = 1});
 
   @override
   Widget build(BuildContext context) {
@@ -173,52 +171,14 @@ class Panel extends StatelessWidget {
       decoration: BoxDecoration(
         color: color ?? c.surface,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: border ?? c.line, width: borderWidth),
-        boxShadow: [BoxShadow(color: glow ?? Colors.transparent, blurRadius: 26, spreadRadius: -2)],
+        border: border == null ? null : Border.all(color: border!, width: borderWidth),
       ),
       child: child,
     );
   }
 }
 
-/// Contorno punteado: un lugar vacío que se puede llenar («Agregar dispositivo»).
-class DashedPanel extends StatelessWidget {
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  final double radius;
-  const DashedPanel({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.radius = R.card});
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-        painter: _DashPainter(context.c.line2, radius),
-        child: Padding(padding: padding, child: child),
-      );
-}
-
-class _DashPainter extends CustomPainter {
-  final Color color;
-  final double radius;
-  _DashPainter(this.color, this.radius);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)).deflate(0.6));
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 9) {
-        canvas.drawPath(m.extractPath(d, d + 5), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashPainter old) => old.color != color || old.radius != radius;
-}
-
-/// Etiqueta pequeña en mayúsculas.
+/// Etiqueta pequeña y gris sobre un valor o un título.
 class Eyebrow extends StatelessWidget {
   final String text;
   final Color? color;
@@ -227,10 +187,10 @@ class Eyebrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      Text(text.toUpperCase(), style: T.eyebrow.copyWith(color: color ?? context.c.text2), maxLines: maxLines, overflow: TextOverflow.ellipsis);
+      Text(text, style: T.eyebrow.copyWith(color: color ?? context.c.text2), maxLines: maxLines, overflow: TextOverflow.ellipsis);
 }
 
-/// Título de una sección: «HABITACIONES», «REGISTRO»…
+/// Título de una sección: «Habitaciones», «Registro»…
 class SectionHeader extends StatelessWidget {
   final String text;
   final Widget? trailing;
@@ -241,9 +201,28 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: padding,
-      child: Row(children: [Expanded(child: Eyebrow(text)), ?trailing]),
+      child: Row(children: [Expanded(child: Text(text, style: T.section.copyWith(color: context.c.text), maxLines: 1)), ?trailing]),
     );
   }
+}
+
+/// Un enlace de texto pequeño al lado de un título («Ver todas»).
+class TextLink extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const TextLink(this.label, {super.key, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        child: Tap(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+            child: Text(label, style: T.small.copyWith(color: context.c.text2, fontWeight: FontWeight.w700)),
+          ),
+        ),
+      );
 }
 
 class Hairline extends StatelessWidget {
@@ -260,7 +239,7 @@ enum PillKind { primary, secondary, danger, dangerFilled, ghost }
 /// Lo que muestra un botón después de tocarlo: enviando, listo (la placa confirmó) o sin respuesta.
 enum PillState { idle, busy, done, failed }
 
-/// Botón en forma de píldora, con el texto en mayúsculas.
+/// Botón en forma de píldora. El principal va relleno del color del texto; los demás, con un velo suave y sin borde.
 /// El texto nunca se corta con «…»: si no cabe, se achica un poco.
 class PillButton extends StatelessWidget {
   final String label;
@@ -279,10 +258,10 @@ class PillButton extends StatelessWidget {
     final c = context.c;
     final (Color bg, Color fg, Color border) = switch (kind) {
       PillKind.primary => (c.inverse, c.onInverse, c.inverse),
-      PillKind.secondary => (Colors.transparent, c.text, c.line2),
-      PillKind.danger => (Colors.transparent, c.red, c.red.withValues(alpha: 0.5)),
+      PillKind.secondary => (c.fill, c.text, Colors.transparent),
+      PillKind.danger => (c.red.withValues(alpha: c.isDark ? 0.16 : 0.10), c.red, Colors.transparent),
       PillKind.dangerFilled => (c.red, Colors.white, c.red),
-      PillKind.ghost => (c.surface2, c.text, c.surface2),
+      PillKind.ghost => (Colors.transparent, c.text, Colors.transparent),
     };
     final h = small ? 34.0 : 46.0;
     final iconSize = small ? 16.0 : 18.0;
@@ -304,7 +283,7 @@ class PillButton extends StatelessWidget {
         Flexible(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(label.toUpperCase(), style: T.button.copyWith(color: fg, fontSize: small ? 11.5 : 13, letterSpacing: small ? 1.3 : 1.5), maxLines: 1),
+            child: Text(label, style: T.button.copyWith(color: fg, fontSize: small ? 13.5 : 15), maxLines: 1),
           ),
         ),
       ],
@@ -359,11 +338,7 @@ class RoundButton extends StatelessWidget {
           child: Container(
             width: size,
             height: size,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: filled ? c.inverse : c.surface,
-              border: Border.all(color: filled ? c.inverse : c.line2),
-            ),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: filled ? c.inverse : c.fill),
             child: Icon(icon, size: size * 0.48, color: filled ? c.onInverse : c.text),
           ),
         ),
@@ -372,7 +347,7 @@ class RoundButton extends StatelessWidget {
   }
 }
 
-/// Resumen en columnas separadas por líneas finas, como las cifras de Starlink.
+/// Resumen en columnas separadas por líneas finas: la cifra grande y, debajo, qué es.
 /// [footer] va debajo, en la misma tarjeta, separado por una línea (por ejemplo, un interruptor general).
 class StatStrip extends StatelessWidget {
   final List<(String value, String label, Color? color)> items;
@@ -455,9 +430,8 @@ class Toggle extends StatelessWidget {
             height: h,
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              color: value ? track : (onFilled ? Colors.transparent : c.surface2),
+              color: value ? track : (onFilled ? c.onInverse.withValues(alpha: 0.12) : c.fill),
               borderRadius: BorderRadius.circular(h / 2),
-              border: Border.all(color: value ? track : c.line2),
             ),
             child: AnimatedAlign(
               duration: const Duration(milliseconds: 320),
@@ -501,7 +475,7 @@ class Segmented<V> extends StatelessWidget {
     final c = context.c;
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(999), border: Border.all(color: c.line)),
+      decoration: BoxDecoration(color: c.fill, borderRadius: BorderRadius.circular(999)),
       child: Row(children: [
         for (final e in items.entries)
           Expanded(
@@ -528,8 +502,7 @@ class Segmented<V> extends StatelessWidget {
                     Flexible(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(e.value.toUpperCase(),
-                            style: T.button.copyWith(fontSize: 11.5, letterSpacing: 1.2, color: e.key == value ? c.onInverse : c.text2), maxLines: 1),
+                        child: Text(e.value, style: T.button.copyWith(fontSize: 14, color: e.key == value ? c.onInverse : c.text2), maxLines: 1),
                       ),
                     ),
                   ]),
@@ -624,7 +597,7 @@ class _SheetFrame extends StatelessWidget {
         decoration: BoxDecoration(
           color: c.bg,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(R.sheet)),
-          border: Border(top: BorderSide(color: c.line2)),
+          border: Border(top: BorderSide(color: c.line)),
         ),
         child: SafeArea(
           top: false,
@@ -710,11 +683,7 @@ class _StatusDotState extends State<StatusDot> with SingleTickerProviderStateMix
       child: Container(
         width: widget.size,
         height: widget.size,
-        decoration: BoxDecoration(
-          color: widget.color,
-          shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: widget.color.withValues(alpha: 0.5), blurRadius: widget.size * 1.4)],
-        ),
+        decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
       ),
     );
   }
@@ -788,13 +757,13 @@ class Brand extends StatelessWidget {
       label: 'Control Domótica',
       excludeSemantics: true,
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        const AppMark(size: 28),
-        const SizedBox(width: 12),
+        const AppMark(size: 24),
+        const SizedBox(width: 10),
         // Con letra grande en un teléfono angosto, el nombre se achica en vez de salirse.
         Flexible(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text('CONTROL DOMÓTICA', maxLines: 1, style: T.button.copyWith(letterSpacing: 2.6, color: context.c.text)),
+            child: Text('Control Domótica', maxLines: 1, style: T.callout.copyWith(fontSize: 16, color: context.c.text)),
           ),
         ),
       ]),

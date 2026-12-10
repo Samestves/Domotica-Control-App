@@ -69,7 +69,7 @@ class _JoystickState extends State<Joystick> {
           width: s,
           height: s,
           child: Stack(alignment: Alignment.center, children: [
-            Container(decoration: BoxDecoration(shape: BoxShape.circle, color: c.surface, border: Border.all(color: c.line2))),
+            Container(decoration: BoxDecoration(shape: BoxShape.circle, color: c.fill)),
             Container(width: s * 0.56, height: s * 0.56, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c.line))),
             // Cruz fina de referencia
             Container(width: 1, height: s - 24, color: c.line),
@@ -84,8 +84,6 @@ class _JoystickState extends State<Joystick> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: on ? c.inverse : c.surface2,
-                border: Border.all(color: on ? c.inverse : c.line2),
-                boxShadow: on && _dragging ? [BoxShadow(color: c.inverse.withValues(alpha: 0.25), blurRadius: 22)] : null,
               ),
               child: Icon(Ic.steering, size: 24, color: on ? c.onInverse : c.text3),
             ),
@@ -192,7 +190,7 @@ class Throttle extends StatelessWidget {
           onTapDown: enabled ? (d) => set(d.localPosition) : null,
           child: Container(
             width: width,
-            decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(R.card), border: Border.all(color: c.line2)),
+            decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(R.card)),
             clipBehavior: Clip.antiAlias,
             child: Stack(children: [
               // Marcas cada 25 %

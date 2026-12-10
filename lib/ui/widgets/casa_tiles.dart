@@ -269,7 +269,6 @@ class RoomCard extends StatelessWidget {
 
     return Panel(
       padding: EdgeInsets.zero,
-      border: anyOn ? c.line2 : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Semantics(
           button: true,
@@ -353,11 +352,10 @@ class RoomCard extends StatelessWidget {
   }
 }
 
-/// Cómo se ve un control: encendido va relleno del color del texto (blanco en oscuro, negro en claro).
-({Color bg, Color fg, Color border, Color? glow}) _look(Palette c, ControlKind k, {required bool on, required bool connected}) {
-  if (on) return (bg: c.inverse, fg: c.onInverse, border: c.inverse, glow: k == ControlKind.light && c.isDark ? c.inverse.withValues(alpha: 0.28) : null);
-  return (bg: c.surface2, fg: connected ? c.text2 : c.text3, border: c.line2, glow: null);
-}
+/// Cómo se ve un control: encendido va relleno del color del texto (blanco en oscuro, negro en claro); apagado, con
+/// el velo neutro. Sin bordes ni resplandores: lo dice el relleno.
+({Color bg, Color fg}) _look(Palette c, {required bool on, required bool connected}) =>
+    on ? (bg: c.inverse, fg: c.onInverse) : (bg: c.fill, fg: connected ? c.text2 : c.text3);
 
 /// Botón redondo para prender o abrir sin desplegar la habitación.
 class _QuickToggle extends StatelessWidget {
@@ -370,7 +368,7 @@ class _QuickToggle extends StatelessWidget {
     final c = context.c;
     if (!spec.isEnabledOn(session.device)) return const SizedBox.shrink();
     final on = isOn(session, spec);
-    final look = _look(c, spec.kind, on: on, connected: session.connected);
+    final look = _look(c, on: on, connected: session.connected);
     final waiting = session.pending.contains(spec.vpin);
     final failed = session.unconfirmed.contains(spec.vpin);
     return Semantics(
@@ -393,8 +391,7 @@ class _QuickToggle extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: look.bg,
-                border: Border.all(color: failed ? c.red : look.border),
-                boxShadow: [BoxShadow(color: look.glow ?? Colors.transparent, blurRadius: 18)],
+                border: failed ? Border.all(color: c.red) : null,
               ),
               child: Center(child: _swapIcon(controlIcon(spec, on: on), 20, look.fg)),
             ),
@@ -422,7 +419,7 @@ class ControlTile extends StatelessWidget {
     final enabled = spec.isEnabledOn(session.device);
     final on = isOn(session, spec);
     final usable = enabled && session.connected;
-    final look = _look(c, spec.kind, on: on, connected: session.connected);
+    final look = _look(c, on: on, connected: session.connected);
     final failed = session.unconfirmed.contains(spec.vpin);
 
     return Semantics(
@@ -438,8 +435,7 @@ class ControlTile extends StatelessWidget {
           child: Panel(
             radius: R.tile,
             color: on ? look.bg : c.surface2,
-            border: failed ? c.red : (on ? look.border : c.line),
-            glow: look.glow,
+            border: failed ? c.red : null,
             padding: wide ? const EdgeInsets.fromLTRB(14, 12, 14, 12) : const EdgeInsets.fromLTRB(14, 14, 12, 14),
             child: wide
                 ? Row(children: [

@@ -45,34 +45,31 @@ IconData transportIcon(Transport t) => switch (t) {
       Transport.demo => Ic.demo,
     };
 
-/// Un estado en una pastilla suave: lo dice el texto, el color solo acompaña. Mientras algo está en marcha
-/// (conectando), un círculo pequeño gira a su lado.
-class StatusPill extends StatelessWidget {
+/// Un estado en una línea: un punto de color y la palabra. Lo dice el texto; el color solo acompaña. Mientras algo
+/// está en marcha (conectando), en vez del punto gira un círculo pequeño.
+class StatusLabel extends StatelessWidget {
   final String label;
   final Color color;
   final bool busy;
-  const StatusPill({super.key, required this.label, required this.color, this.busy = false});
+  const StatusLabel({super.key, required this.label, required this.color, this.busy = false});
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 220),
-      padding: EdgeInsets.fromLTRB(busy ? 8 : 11, 5, 11, 6),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(999)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (busy) ...[
-          SizedBox(width: 11, height: 11, child: CircularProgressIndicator(strokeWidth: 1.5, color: color)),
-          const SizedBox(width: 7),
-        ],
-        Flexible(
-          child: Text(label, style: T.small.copyWith(color: color, fontWeight: FontWeight.w700, height: 1.1), maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-      ]),
-    );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      SizedBox(
+        width: 11,
+        height: 11,
+        child: busy ? CircularProgressIndicator(strokeWidth: 1.5, color: color) : Center(child: StatusDot(color: color, size: 7)),
+      ),
+      const SizedBox(width: 7),
+      Flexible(
+        child: Text(label, style: T.small.copyWith(color: context.c.text2, height: 1.1), maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    ]);
   }
 }
 
-/// El estado de la conexión de una placa, en su pastilla: «Conectado», «Conectando…», «Sin conexión».
+/// El estado de la conexión de una placa: «Conectado», «Conectando…», «Sin conexión».
 class ConnectionTag extends StatelessWidget {
   final Session session;
   const ConnectionTag({super.key, required this.session});
@@ -80,7 +77,7 @@ class ConnectionTag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = connOf(session);
-    return StatusPill(label: connLabel(k), color: connColor(context.c, k), busy: k == Conn.connecting || k == Conn.reconnecting);
+    return StatusLabel(label: connLabel(k), color: connColor(context.c, k), busy: k == Conn.connecting || k == Conn.reconnecting);
   }
 }
 

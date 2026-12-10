@@ -109,7 +109,7 @@ class ClaveField extends StatelessWidget {
     final c = context.c;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      decoration: BoxDecoration(color: c.surface2, borderRadius: BorderRadius.circular(R.control), border: Border.all(color: c.line2)),
+      decoration: BoxDecoration(color: c.fill, borderRadius: BorderRadius.circular(R.control)),
       child: TextField(
         controller: controller,
         enabled: enabled,

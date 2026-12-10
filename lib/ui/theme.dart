@@ -1,8 +1,8 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
-/// Colores de la app, en claro y en oscuro, al estilo Starlink:
-/// fondo negro (o casi blanco), superficies planas con un borde fino y un solo color fuerte: el texto.
+/// Colores de la app, en claro y en oscuro: fondo negro (o gris muy claro) y tarjetas un tono más claras, sin
+/// bordes: las separa el color, no una línea. Un solo color fuerte, el del texto; los demás solo dicen un estado.
 @immutable
 class Palette extends ThemeExtension<Palette> {
   final Brightness brightness;
@@ -16,10 +16,10 @@ class Palette extends ThemeExtension<Palette> {
   /// Controles y tarjetas dentro de tarjetas.
   final Color surface2;
 
-  /// Borde fino de las tarjetas.
+  /// Separador fino entre filas de una misma tarjeta.
   final Color line;
 
-  /// Borde de botones y separadores marcados.
+  /// Separador marcado (la cuadrícula de la hoja, los anillos del volante).
   final Color line2;
 
   /// Texto principal, secundario y terciario.
@@ -55,17 +55,21 @@ class Palette extends ThemeExtension<Palette> {
 
   bool get isDark => brightness == Brightness.dark;
 
+  /// Relleno neutro de los botones secundarios y los interruptores apagados: un velo del color del texto, así se
+  /// ve igual sobre el fondo que sobre una tarjeta.
+  Color get fill => text.withValues(alpha: isDark ? 0.10 : 0.06);
+
   static const dark = Palette(
     brightness: Brightness.dark,
     bg: Color(0xFF000000),
-    surface: Color(0xFF0C0D0F),
-    surface2: Color(0xFF15171A),
-    line: Color(0xFF1F2125),
-    line2: Color(0xFF30333A),
-    text: Color(0xFFF0F0FA),
+    surface: Color(0xFF121316),
+    surface2: Color(0xFF1D1F23),
+    line: Color(0xFF24262B),
+    line2: Color(0xFF34373D),
+    text: Color(0xFFF5F5F7),
     text2: Color(0xFF9AA0A9),
     text3: Color(0xFF6E737C), // ~4,2:1 sobre negro (antes 3,3:1)
-    inverse: Color(0xFFF0F0FA),
+    inverse: Color(0xFFF5F5F7),
     onInverse: Color(0xFF000000),
     green: Color(0xFF3DDC97),
     amber: Color(0xFFF5B841),
@@ -76,11 +80,11 @@ class Palette extends ThemeExtension<Palette> {
 
   static const light = Palette(
     brightness: Brightness.light,
-    bg: Color(0xFFF3F3F4),
+    bg: Color(0xFFF2F2F4),
     surface: Color(0xFFFFFFFF),
-    surface2: Color(0xFFF4F5F7),
-    line: Color(0xFFE3E4E8),
-    line2: Color(0xFFCDD0D6),
+    surface2: Color(0xFFEFF0F2),
+    line: Color(0xFFE6E7EA),
+    line2: Color(0xFFD2D4D9),
     text: Color(0xFF0A0B0D),
     text2: Color(0xFF5F646C),
     text3: Color(0xFF767B83), // ~4,1:1 sobre blanco (antes 2,4:1)
@@ -105,27 +109,32 @@ extension PaletteOf on BuildContext {
   Palette get c => Theme.of(this).extension<Palette>() ?? Palette.dark;
 }
 
-/// Letra D-DIN, de la familia DIN que usa SpaceX. Solo dos pesos: normal y negrita.
-/// Las etiquetas (eyebrow) y los botones van en MAYÚSCULAS espaciadas; los textos largos, normales.
+/// Letra D-DIN (la familia DIN de los planos y las señales). Solo dos pesos: normal y negrita.
+/// Todo va en mayúscula inicial, como se escribe: nada de MAYÚSCULAS espaciadas, que se leen peor y hacen que la
+/// app parezca una plantilla. Lo grande va un poco más apretado y lo chico un poco más suelto, como en las letras
+/// del sistema de Apple y de Tesla.
 class T {
   static const family = 'DDIN';
   static const _tab = [FontFeature.tabularFigures()];
 
-  static const display = TextStyle(fontFamily: family, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: 0.3, height: 1.05);
-  static const title = TextStyle(fontFamily: family, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: 0.3, height: 1.1);
-  static const heading = TextStyle(fontFamily: family, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: 0.3, height: 1.15);
-  static const body = TextStyle(fontFamily: family, fontSize: 16, fontWeight: FontWeight.w400, letterSpacing: 0.2, height: 1.35);
-  static const callout = TextStyle(fontFamily: family, fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 0.3, height: 1.2);
-  static const small = TextStyle(fontFamily: family, fontSize: 13.5, fontWeight: FontWeight.w400, letterSpacing: 0.2, height: 1.35);
+  static const display = TextStyle(fontFamily: family, fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -0.7, height: 1.05);
+  static const title = TextStyle(fontFamily: family, fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5, height: 1.1);
+  static const heading = TextStyle(fontFamily: family, fontSize: 19, fontWeight: FontWeight.w700, letterSpacing: -0.2, height: 1.15);
+  static const body = TextStyle(fontFamily: family, fontSize: 16, fontWeight: FontWeight.w400, letterSpacing: 0.1, height: 1.35);
+  static const callout = TextStyle(fontFamily: family, fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 0, height: 1.2);
+  static const small = TextStyle(fontFamily: family, fontSize: 13.5, fontWeight: FontWeight.w400, letterSpacing: 0.15, height: 1.35);
 
-  /// Etiqueta pequeña en mayúsculas: «CONEXIÓN», «SALA», «2 DE 6».
-  static const eyebrow = TextStyle(fontFamily: family, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.8, height: 1.2);
+  /// Título de una sección: «Habitaciones», «Apariencia».
+  static const section = TextStyle(fontFamily: family, fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: -0.1, height: 1.2);
 
-  /// Texto de los botones, en mayúsculas.
-  static const button = TextStyle(fontFamily: family, fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 1.5, height: 1);
+  /// Etiqueta pequeña sobre un valor o un título: «Seguridad», «Velocidad», «2 de 6».
+  static const eyebrow = TextStyle(fontFamily: family, fontSize: 13.5, fontWeight: FontWeight.w400, letterSpacing: 0.15, height: 1.25);
+
+  /// Texto de los botones.
+  static const button = TextStyle(fontFamily: family, fontSize: 15, fontWeight: FontWeight.w700, letterSpacing: 0.1, height: 1);
 
   /// Números grandes de los resúmenes.
-  static const stat = TextStyle(fontFamily: family, fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: 0.2, height: 1, fontFeatures: _tab);
+  static const stat = TextStyle(fontFamily: family, fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.4, height: 1, fontFeatures: _tab);
 
   static const mono = TextStyle(fontFamily: 'monospace', fontSize: 12, height: 1.5);
 }

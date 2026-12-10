@@ -118,7 +118,6 @@ class _DeviceCard extends StatelessWidget {
       onLongPress: () => _showDeviceOptions(context, s),
       child: Panel(
         padding: const EdgeInsets.fromLTRB(16, 14, 6, 16),
-        border: live ? c.line2 : null,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(
@@ -126,12 +125,12 @@ class _DeviceCard extends StatelessWidget {
                 button: true,
                 label: 'Abrir ${device.name}',
                 child: Row(children: [
-                  // El tipo de placa en su cuadro: se enciende cuando la placa está lista para usar.
+                  // El tipo de placa en su círculo: se enciende cuando la placa está lista para usar.
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
                     width: 46,
                     height: 46,
-                    decoration: BoxDecoration(color: live ? c.inverse : c.surface2, borderRadius: BorderRadius.circular(R.tile)),
+                    decoration: BoxDecoration(color: live ? c.inverse : c.fill, shape: BoxShape.circle),
                     child: Icon(profileIcon(device.profile), size: 22, color: live ? c.onInverse : c.text2),
                   ),
                   const SizedBox(width: 14),
@@ -217,7 +216,8 @@ class _CreditsLink extends StatelessWidget {
   }
 }
 
-/// Al final de la lista: un lugar punteado para otra placa, en vez de un «+» suelto arriba que compite con Ajustes.
+/// Al final de la lista: una fila para otra placa, con su «+» alineado con los iconos de las tarjetas (un «+» suelto
+/// arriba competiría con Ajustes).
 class _AddCard extends StatelessWidget {
   final VoidCallback onTap;
   const _AddCard({required this.onTap});
@@ -231,12 +231,23 @@ class _AddCard extends StatelessWidget {
       excludeSemantics: true,
       child: Tap(
         onTap: onTap,
-        child: DashedPanel(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Ic.plus, size: 20, color: c.text2),
-            const SizedBox(width: 10),
-            Text('Agregar dispositivo', style: T.callout.copyWith(color: c.text2)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+          child: Row(children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: c.fill),
+              child: Icon(Ic.plus, size: 22, color: c.text),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Agregar dispositivo', style: T.callout),
+                const SizedBox(height: 2),
+                Text('La app busca la casa o el robot sola', style: T.small.copyWith(color: c.text2)),
+              ]),
+            ),
           ]),
         ),
       ),

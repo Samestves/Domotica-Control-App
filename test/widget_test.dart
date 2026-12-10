@@ -375,7 +375,7 @@ void main() {
       expect(find.text(appNews.first), findsOneWidget);
       expect(find.text('Actualizada a $appVersion'), findsOneWidget);
 
-      await t.tap(find.text('ENTENDIDO'));
+      await t.tap(find.text('Entendido'));
       await t.pump();
       await t.pump(const Duration(seconds: 1));
       expect(find.text('Qué hay de nuevo'), findsNothing);
@@ -638,7 +638,7 @@ void main() {
 
     testWidgets('«Desconectar» está en los ajustes del carrito, no en el panel', (t) async {
       final (_, s, _) = await openPanel(t);
-      expect(find.text('DESCONECTAR'), findsNothing);
+      expect(find.text('Desconectar'), findsNothing);
       await t.tap(find.byTooltip('Ruedas'));
       await t.pump(const Duration(milliseconds: 600));
       await t.ensureVisible(find.text('Desconectar'));
@@ -773,11 +773,11 @@ void main() {
 
     testWidgets('dos toques en Armar no arman y desarman', (t) async {
       final (s, link) = await casa(t, (s) => SecurityCard(session: s));
-      final at = t.getCenter(find.text('ARMAR'));
+      final at = t.getCenter(find.text('Armar'));
       await t.tapAt(at);
       await t.pump(const Duration(milliseconds: 100));
       await t.pump();
-      expect(find.text('DESARMAR'), findsOneWidget, reason: 'el botón ya cambió de texto');
+      expect(find.text('Desarmar'), findsOneWidget, reason: 'el botón ya cambió de texto');
       await t.tapAt(at); // el segundo toque cae en el mismo lugar, que ahora dice «Desarmar»
       await t.pump(const Duration(milliseconds: 100));
       expect(count(link, CasaPins.armed), 1);
@@ -788,11 +788,11 @@ void main() {
 
     testWidgets('Sirena y en seguida «Apagar alarma» no apaga lo que se acaba de pedir', (t) async {
       final (s, link) = await casa(t, (s) => SecurityCard(session: s));
-      final at = t.getCenter(find.text('SIRENA'));
+      final at = t.getCenter(find.text('Sirena'));
       await t.tapAt(at);
       await t.pump(const Duration(milliseconds: 100));
       await t.pump();
-      expect(find.text('APAGAR ALARMA'), findsOneWidget, reason: '«Apagar alarma» ocupa ahora ese lugar');
+      expect(find.text('Apagar alarma'), findsOneWidget, reason: '«Apagar alarma» ocupa ahora ese lugar');
       await t.tapAt(at);
       await t.pump(const Duration(milliseconds: 100));
       expect(count(link, CasaPins.siren), 1);
@@ -839,8 +839,8 @@ void main() {
     expect(find.byTooltip('Opciones de Auto Robot (demo)'), findsOneWidget);
     expect(find.text('Mantén presionada una tarjeta para ver sus opciones.'), findsNothing, reason: 'con «⋯» a la vista ya no hace falta explicarlo');
     expect(find.text('Hecho por el equipo · Ver créditos'), findsOneWidget, reason: 'los créditos se encuentran sin trucos');
-    expect(find.text('DESCONECTAR'), findsNothing, reason: 'desconectado no se ofrece desconectar');
-    expect(find.text('CONECTAR'), findsWidgets, reason: 'cada placa desconectada tiene su botón');
+    expect(find.text('Desconectar'), findsNothing, reason: 'desconectado no se ofrece desconectar');
+    expect(find.text('Conectar'), findsWidgets, reason: 'cada placa desconectada tiene su botón');
   });
 
   testWidgets('una placa con una versión vieja muestra el aviso en el inicio y su hoja para instalar', (t) async {
@@ -855,15 +855,15 @@ void main() {
       'casa': BoardRelease(board: 'casa', version: 'casa-0.9', url: Uri.parse('https://x/app.bin'), size: 1517888, md5: 'a' * 32),
     };
     await t.pumpWidget(ControlApp(state: app));
-    expect(find.text('VERSIÓN NUEVA PARA CASA'), findsOneWidget);
+    expect(find.text('Versión nueva para Casa'), findsOneWidget);
     expect(find.text('casa-0.9 · toca para instalar'), findsOneWidget);
-    expect(find.text('VERSIÓN NUEVA PARA CASA (DEMO)'), findsNothing, reason: 'las demo no tienen programa que actualizar');
+    expect(find.text('Versión nueva para Casa (demo)'), findsNothing, reason: 'las demo no tienen programa que actualizar');
 
     await t.tap(find.text('casa-0.9 · toca para instalar'));
     await t.pumpAndSettle();
     expect(find.text('casa-0.9'), findsOneWidget, reason: 'la hoja muestra la versión nueva');
     expect(find.textContaining('tiene casa-0.8'), findsOneWidget);
-    expect(find.text('INSTALAR · 1,5 MB'), findsOneWidget);
+    expect(find.text('Instalar · 1,5 MB'), findsOneWidget);
   });
 
   testWidgets('la lista de versiones se recuerda: sin internet (en la red de la placa) el aviso sigue saliendo', (t) async {
@@ -909,7 +909,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Sin revisar'), findsOneWidget);
     expect(find.text('Ya está al día'), findsNothing);
-    expect(find.text('REVISAR AHORA'), findsOneWidget);
+    expect(find.text('Revisar ahora'), findsOneWidget);
   });
 
   testWidgets('las escenas de la casa mandan lo mismo que decirlas: «Buenas noches» cierra, apaga y arma', (t) async {
@@ -927,7 +927,7 @@ void main() {
     expect(s.connected, isTrue);
     await t.pumpWidget(ControlApp(state: app, home: CasaPanel(device: casa)));
     await t.pump(const Duration(milliseconds: 300));
-    expect(find.text('DESCONECTAR'), findsNothing, reason: 'desconectar vive en el menú «⋯»');
+    expect(find.text('Desconectar'), findsNothing, reason: 'desconectar vive en el menú «⋯»');
 
     await t.tap(find.bySemanticsLabel('Escena Buenas noches'));
     await t.pump(const Duration(milliseconds: 100));
@@ -990,9 +990,9 @@ void main() {
 
     await t.enterText(find.byType(TextField), '5678');
     await t.pump();
-    await t.tap(find.text('GUARDAR CLAVE NUEVA'));
+    await t.tap(find.text('Guardar clave nueva'));
     await t.pump();
-    expect(find.text('GUARDANDO…'), findsOneWidget, reason: 'espera la respuesta antes de cerrar');
+    expect(find.text('Guardando…'), findsOneWidget, reason: 'espera la respuesta antes de cerrar');
     // La respuesta de la casa simulada cruza entre el reloj de la prueba y el real: se dejan correr los dos.
     for (var i = 0; i < 5; i++) {
       await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -1002,7 +1002,7 @@ void main() {
     expect(board.sim.clave, '5678');
     expect(casa.clave, '5678');
 
-    await t.tap(find.text('LISTO'));
+    await t.tap(find.text('Listo'));
     await t.pump();
     await t.pump(const Duration(seconds: 1));
     expect(find.text('Clave cambiada'), findsNothing);
@@ -1028,7 +1028,7 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     await t.enterText(find.byType(TextField), 'Maqueta del grupo');
     await t.pump();
-    await t.tap(find.text('GUARDAR NOMBRE'));
+    await t.tap(find.text('Guardar nombre'));
     await t.pump();
     await t.pump(const Duration(seconds: 1));
 

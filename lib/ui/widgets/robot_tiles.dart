@@ -127,30 +127,27 @@ class BentoTile extends StatelessWidget {
           opacity: onTap == null ? 0.4 : 1,
           child: Panel(
             radius: R.tile,
-            color: active ? tint.withValues(alpha: 0.13) : c.surface,
-            border: active ? tint : c.line,
+            color: active ? tint.withValues(alpha: c.isDark ? 0.18 : 0.12) : c.surface,
             padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
             child: LayoutBuilder(builder: (context, box) {
+              // Qué es arriba y cómo está debajo, en grande: «Velocidad / Normal», «Parar / Todo». Antes se achica un poco
+              // que cortarse: «Velo…» en un teléfono angosto no dice nada.
+              Widget fit(Widget w) => FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: w);
               final words = Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                if (value != null)
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(value!, style: T.heading.copyWith(color: fg), maxLines: 1),
-                  ),
-                if (value != null) const SizedBox(height: 3),
-                // Antes se achica un poco que cortarse: «VELO…» en un teléfono angosto no dice nada.
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Eyebrow(label, color: active ? tint : c.text2, maxLines: 1),
-                ),
+                if (value == null)
+                  fit(Text(label, style: T.callout.copyWith(color: fg), maxLines: 1))
+                else ...[
+                  fit(Eyebrow(label, color: active ? tint : c.text2, maxLines: 1)),
+                  const SizedBox(height: 3),
+                  fit(Text(value!, style: T.heading.copyWith(color: fg), maxLines: 1)),
+                ],
               ]);
               final glyph = AnimatedSwitcher(
                 duration: const Duration(milliseconds: 200),
                 child: Icon(icon, key: ValueKey(icon), size: 24, color: fg),
               );
-              if (row || box.maxHeight < 64) {
+              // Ícono, aire y las dos líneas de texto necesitan unos 72 de alto; con menos, todo en una fila.
+              if (row || box.maxHeight < 72) {
                 // En fila y angosta, el ícono le quita el lugar a las palabras: se va y quedan las palabras.
                 if (box.maxWidth < 120) return Align(alignment: Alignment.centerLeft, child: words);
                 return Row(children: [glyph, const SizedBox(width: 12), Expanded(child: words)]);
@@ -416,7 +413,7 @@ class _WriteTileState extends State<WriteTile> {
     final header = Row(children: [
       Icon(Ic.write, size: 18, color: c.text2),
       const SizedBox(width: 8),
-      const Expanded(child: Eyebrow('Escribir', maxLines: 1)),
+      const Expanded(child: Eyebrow('Texto', maxLines: 1)),
       const SizedBox(width: 12),
       Flexible(
         flex: 3,
@@ -707,7 +704,7 @@ class DriveTile extends StatelessWidget {
         Row(children: [
           Icon(Ic.steering, size: 18, color: c.text2),
           const SizedBox(width: 8),
-          const Expanded(child: Eyebrow('Manejar', maxLines: 1)),
+          const Expanded(child: Eyebrow('Volante', maxLines: 1)),
           ?action,
         ]),
         const SizedBox(height: 6),

@@ -86,13 +86,8 @@ class _CasaPanelState extends State<CasaPanel> {
                     SecurityCard(session: s),
                     SectionHeader(
                       'Habitaciones',
-                      trailing: Tap(
-                        onTap: () => setState(() => allOpen ? _open.clear() : _open.addAll(rooms)),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Eyebrow(allOpen ? 'Plegar todas' : 'Ver todas', color: c.text),
-                        ),
-                      ),
+                      trailing: TextLink(allOpen ? 'Plegar todas' : 'Ver todas',
+                          onTap: () => setState(() => allOpen ? _open.clear() : _open.addAll(rooms))),
                     ),
                     for (final room in rooms) ...[
                       RoomCard(session: s, room: room, expanded: _open.contains(room), onToggle: () => _toggleRoom(room), showPins: showPins),

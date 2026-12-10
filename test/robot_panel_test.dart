@@ -410,7 +410,7 @@ void main() {
 
       /// Toca el botón [label] (en mayúsculas, como se ve) cuando se puede: mientras el robot se mueve está apagado.
       Future<void> press(String label) async {
-        final f = find.widgetWithText(PillButton, label.toUpperCase());
+        final f = find.widgetWithText(PillButton, label);
         for (var i = 0; i < 120 && (f.evaluate().isEmpty || t.widget<PillButton>(f).onTap == null); i++) {
           await settle(t, 250);
         }
@@ -423,7 +423,7 @@ void main() {
 
       await press('Calibrar paso a paso');
       await t.pump(const Duration(milliseconds: 600));
-      expect(find.text('Paso 1 de 5 · Dirección'.toUpperCase()), findsOneWidget, reason: 'con carro-0.9 (recto): cinco pasos');
+      expect(find.text('Paso 1 de 5 · Dirección'), findsOneWidget, reason: 'con carro-0.9 (recto): cinco pasos');
 
       // 1) Dirección: «avanzar» y giró a la derecha → la rueda derecha iba al revés.
       await press('Avanzar 10 cm');
@@ -435,7 +435,7 @@ void main() {
       await press('Fue hacia adelante');
 
       // 2) Giros: giró al revés → las ruedas estaban cambiadas de lado.
-      expect(find.text('Paso 2 de 5 · Giros'.toUpperCase()), findsOneWidget);
+      expect(find.text('Paso 2 de 5 · Giros'), findsOneWidget);
       await press('Girar a la izquierda');
       expect(robot.sent, contains('GIRAR:90'));
       await press('Giró a la derecha');
@@ -456,7 +456,7 @@ void main() {
       await press('Fue derecho');
 
       // 4) La vuelta justa: le faltó → el eje crece.
-      expect(find.text('Paso 4 de 5 · Eje · 120 mm'.toUpperCase()), findsOneWidget);
+      expect(find.text('Paso 4 de 5 · Eje · 120 mm'), findsOneWidget);
       await press('Dar una vuelta');
       expect(robot.sent, contains('GIRAR:360'));
       await press('Le faltó');
@@ -495,7 +495,7 @@ void main() {
 
       // Las pantallas de los ojos (carro-0.8): de fábrica de cabeza; un toque las pone derechas.
       expect(find.text('Pantallas'), findsOneWidget);
-      expect(find.text('DE CABEZA'), findsOneWidget);
+      expect(find.text('De cabeza'), findsOneWidget);
       final screensToggle = find.descendant(
         of: find.ancestor(of: find.text('Pantallas'), matching: find.byType(Panel)).first,
         matching: find.byType(Toggle),
@@ -506,11 +506,11 @@ void main() {
       await t.tap(screensToggle);
       await settle(t);
       expect(robot.sent, contains('V${CarPins.invert}:0000'));
-      expect(find.text('DE CABEZA'), findsNothing);
+      expect(find.text('De cabeza'), findsNothing);
 
       // Las letras en los ojos (carro-0.8): de fábrica ocultas; un toque las muestra.
       expect(find.text('Letras en los ojos'), findsOneWidget);
-      expect(find.text('OCULTAS'), findsOneWidget);
+      expect(find.text('Ocultas'), findsOneWidget);
       final textToggle = find.descendant(
         of: find.ancestor(of: find.text('Letras en los ojos'), matching: find.byType(Panel)).first,
         matching: find.byType(Toggle),
@@ -520,7 +520,7 @@ void main() {
       await t.tap(textToggle);
       await settle(t);
       expect(robot.sent, contains('V${CarPins.faceText}:1'));
-      expect(find.text('VISIBLES'), findsOneWidget);
+      expect(find.text('Visibles'), findsOneWidget);
 
       final letter = find.widgetWithText(TextField, '30');
       await t.enterText(letter, '45');
